@@ -72,23 +72,136 @@
   .enlace { background:none; border:0; color:var(--azul2); text-decoration:underline; cursor:pointer; font-size:13px; padding:0; }
   .nota { background:#eef4fb; border:1px solid #cfe0f3; padding:8px 10px; border-radius:8px; font-size:13px; color:#25466e; }
 </style>
+<style>
+  /* ===== Rediseño 2 de diciembre: barra de aviso, encabezado blanco, portada con llamadas a la acción,
+     cifras, «cómo funciona», tarjetas de producto grandes y pie de página. Solo cambia la presentación. */
+  :root { --marino:#14284b; --crema:#f7f9fc; --radio:16px; }
+  body { background:#fff; font-size:15px; line-height:1.45; }
+  .anuncio { background:var(--marino); color:#fff; text-align:center; font-size:13px; padding:8px 14px; letter-spacing:.2px; }
+  .anuncio b { color:var(--naranja); }
+  header { background:#fff; color:var(--texto); border-bottom:1px solid var(--borde); position:sticky; top:0; z-index:5;
+           padding:10px 24px; box-shadow:0 2px 10px rgba(20,40,75,.05); }
+  header .logo { height:44px; background:none; padding:0; }
+  header h1 { color:var(--marino); font-size:22px; font-weight:800; } header .equipo { color:var(--suave); font-size:13px; }
+  .menu { display:flex; gap:22px; margin-left:28px; }
+  .menu a { color:var(--marino); text-decoration:none; font-weight:600; font-size:15px; cursor:pointer; padding:6px 0; border-bottom:2px solid transparent; }
+  .menu a:hover, .menu a.activo { border-bottom-color:var(--naranja); }
+  nav button { color:var(--marino); border-color:var(--borde); font-weight:600; }
+  .icono-carrito { position:relative; background:none; border:0; cursor:pointer; font-size:22px; color:var(--marino); padding:4px 8px; }
+  .icono-carrito span { position:absolute; top:-2px; right:-4px; background:var(--naranja); color:#fff; font-size:11px; font-weight:700;
+                        min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+  .icono-carrito span.oculto { display:none; }
+  .vivo { color:var(--ok); font-weight:600; } .vivo.pausa { color:var(--suave); }
+  @media (max-width: 760px) { .menu { display:none; } header { padding:10px 14px; } }
+  main { max-width:1200px; padding:22px 24px 40px; }
+  .demo { border-radius:var(--radio); }
+  .tarjeta { border-radius:var(--radio); padding:20px; box-shadow:0 4px 18px rgba(20,40,75,.05); }
+  .tarjeta h2 { font-size:20px; font-weight:800; color:var(--marino); }
+  button.btn { border-radius:999px; padding:10px 20px; font-weight:700; transition:transform .1s, box-shadow .15s; }
+  button.btn:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(20,40,75,.16); }
+  button.btn.grande { font-size:16px; padding:14px 26px; }
+  input, select { border-radius:10px; padding:10px 12px; }
+  /* portada */
+  .hero { display:grid; grid-template-columns:1.15fr 1fr; gap:36px; align-items:center; padding:28px 0 36px; }
+  .hero h2 { font-size:46px; line-height:1.08; margin:0 0 14px; color:var(--marino); font-weight:800; letter-spacing:-.5px; }
+  .hero h2 em { font-style:normal; color:var(--naranja); }
+  .hero p.lead { font-size:18px; color:#3b4660; margin:0 0 22px; max-width:520px; }
+  .hero .ctas { display:flex; gap:12px; flex-wrap:wrap; }
+  .hero .ctas .btn.sec { background:#fff; }
+  .hero .nota-envio { margin-top:14px; color:var(--suave); font-size:13px; }
+  .hero-visual { background:linear-gradient(135deg, #e9f1fb 0%, #fff3e6 100%); border-radius:28px; min-height:340px; position:relative;
+                 display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .hero-visual img { width:62%; max-width:300px; filter:drop-shadow(0 12px 24px rgba(20,40,75,.18)); }
+  .flota { position:absolute; background:#fff; border-radius:14px; padding:10px 14px; box-shadow:0 10px 24px rgba(20,40,75,.14); font-size:13px; }
+  .flota b { display:block; font-size:20px; color:var(--marino); font-variant-numeric:tabular-nums; }
+  .flota.a { top:26px; left:22px; } .flota.b { bottom:26px; right:22px; }
+  @media (max-width: 860px) { .hero { grid-template-columns:1fr; } .hero h2 { font-size:34px; } .hero-visual { min-height:240px; } }
+  .banda { background:var(--crema); border-radius:24px; padding:30px 28px; margin:10px 0 30px; }
+  .banda h3, .seccion h3 { margin:0 0 18px; font-size:24px; color:var(--marino); font-weight:800; }
+  .numeros { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:18px; }
+  .numero b { display:block; font-size:42px; font-weight:800; color:var(--azul2); line-height:1; }
+  .numero span { color:#3b4660; font-size:15px; }
+  .seccion { margin:10px 0 34px; }
+  .pasos3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:18px; counter-reset:paso; }
+  .pasos3 div { border:1px solid var(--borde); border-radius:var(--radio); padding:20px; background:#fff; }
+  .pasos3 div::before { counter-increment:paso; content:counter(paso); display:flex; width:38px; height:38px; border-radius:50%;
+                        background:var(--naranja); color:#fff; font-weight:800; align-items:center; justify-content:center; margin-bottom:10px; }
+  .pasos3 b { display:block; font-size:17px; color:var(--marino); margin-bottom:4px; } .pasos3 span { color:#3b4660; font-size:14px; }
+  .accesos { margin-top:0; } .acceso { border-radius:20px; } .acceso:hover { transform:translateY(-2px); }
+  /* catálogo */
+  .rejilla { grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; }
+  .producto { border-radius:var(--radio); padding:0 0 14px; overflow:hidden; gap:8px; transition:box-shadow .15s, transform .15s; }
+  .producto:hover { box-shadow:0 10px 26px rgba(20,40,75,.12); transform:translateY(-2px); }
+  .producto > *:not(.foto) { margin-left:14px; margin-right:14px; }
+  .producto .foto { height:116px; display:flex; align-items:center; justify-content:center; font-size:54px; font-weight:800; color:#fff; }
+  .producto .nombre { font-size:16px; font-weight:700; color:var(--marino); }
+  .producto .precio { font-size:20px; font-weight:800; color:var(--texto); }
+  .producto .btn { margin-top:4px; }
+  .paso button { border-radius:50%; }
+  #toast { border-radius:14px; font-weight:600; }
+  /* pie */
+  footer { background:var(--marino); color:#d7e1f0; margin-top:30px; }
+  footer .dentro { max-width:1200px; margin:0 auto; padding:34px 24px 22px; display:grid; grid-template-columns:2fr 1fr 1fr; gap:24px; }
+  footer h4 { color:#fff; margin:0 0 10px; font-size:15px; } footer p { margin:0 0 6px; font-size:14px; }
+  footer a { color:#d7e1f0; text-decoration:none; cursor:pointer; display:block; font-size:14px; margin-bottom:6px; } footer a:hover { color:#fff; }
+  footer .mision { font-size:18px; color:#fff; font-weight:700; max-width:420px; }
+  footer .legal { border-top:1px solid rgba(255,255,255,.15); text-align:center; font-size:12px; padding:12px; color:#a9b8d0; }
+  @media (max-width: 760px) { footer .dentro { grid-template-columns:1fr; } }
+</style>
 </head>
 <body>
+<div class="anuncio">Entrega desde la <b>Dark Store más cercana</b> a tu código postal · al comprar, tus productos quedan <b>apartados 5 minutos</b></div>
 <header>
   <img src="/app/logo.png" alt="ExpressYA · Equipo Dinamita" class="logo" onclick="vista('inicio')" title="Inicio">
-  <h1>Express<b>YA</b></h1>
-  <span class="muted" style="color:#c9d6ea">Equipo 02 · Dinamita</span>
+  <div><h1>Express<b>YA</b></h1><div class="equipo">Equipo 02 · Dinamita</div></div>
+  <div class="menu"><a id="m-inicio" onclick="vista('inicio')">Inicio</a><a id="m-cliente" onclick="vista('cliente')">Comprar</a>
+    <a id="m-como" onclick="irA('como')">Cómo funciona</a><a id="m-tienda" onclick="vista('tienda')">Personal de tienda</a></div>
   <nav><span id="vivo" class="vivo oculto"></span>
-       <button id="btn-inicio" class="oculto" onclick="vista('inicio')">Cambiar de acceso</button></nav>
+       <button id="btn-inicio" class="oculto" onclick="vista('inicio')">Cambiar de acceso</button>
+       <button class="icono-carrito" onclick="irCarrito()" aria-label="Ver carrito" title="Carrito">🛒<span id="carrito-n" class="oculto">0</span></button></nav>
 </header>
 <main>
   <div class="demo">Ambiente de prueba. El personal entra con <b>usuario y contraseña</b>; el registro del cliente sigue simulado y la pasarela de pago es simulada. El inventario, la reserva de 5 minutos y los estados del pedido son reales y se actualizan en vivo.</div>
 
   <!-- ===================================================== INICIO -->
   <section id="v-inicio">
-    <div class="portada">
-      <img src="/app/logo.png" alt="ExpressYA" class="logo-grande">
-      <p class="muted">¿Cómo quieres entrar?</p>
+    <div class="hero">
+      <div>
+        <h2>Lo que ves disponible <em>es lo que recibes.</em></h2>
+        <p class="lead">Compra en la Dark Store de tu zona. Al pulsar «Comprar» tus productos se apartan 5 minutos para ti; si al preparar falta algo, solo se cancela eso y se te reembolsa una vez.</p>
+        <div class="ctas">
+          <button class="btn naranja grande" onclick="vista('cliente')">Soy cliente · Comprar ahora</button>
+          <button class="btn sec grande" onclick="vista('tienda')">Personal de tienda</button>
+        </div>
+        <p class="nota-envio">Envío $35.00 · pago con pasarela simulada en este ambiente de prueba</p>
+      </div>
+      <div class="hero-visual">
+        <img src="/app/logo.png" alt="ExpressYA">
+        <div class="flota a">Apartado para ti<b>05:00</b></div>
+        <div class="flota b">Faltante: se reembolsa<b>1 sola vez</b></div>
+      </div>
+    </div>
+
+    <div class="banda">
+      <h3>ExpressYa en números</h3>
+      <div class="numeros">
+        <div class="numero"><b>5</b><span>Dark Stores; te surte la más cercana a tu código postal</span></div>
+        <div class="numero"><b>5 min</b><span>de apartado exacto desde que compras hasta que pagas</span></div>
+        <div class="numero"><b>1</b><span>reembolso por faltante, automático y sin duplicados</span></div>
+      </div>
+    </div>
+
+    <div class="seccion" id="como">
+      <h3>Cómo funciona</h3>
+      <div class="pasos3">
+        <div><b>Elige en tu zona</b><span>Ves solo lo que tiene la tienda que te surte, con su disponibilidad al momento.</span></div>
+        <div><b>Compra y se aparta</b><span>Tus unidades quedan reservadas 5 minutos. Si alguien compró antes la última, te avisamos «agotado» sin cobrarte.</span></div>
+        <div><b>Paga y síguelo en vivo</b><span>Ves cada paso: pagado, en preparación y entregado. Si falta algo, solo se cancela esa línea.</span></div>
+      </div>
+    </div>
+
+    <div class="seccion">
+      <h3>¿Cómo quieres entrar?</h3>
       <div class="accesos">
         <button class="acceso cliente" onclick="vista('cliente')"><b>Soy cliente</b><span>Comprar en mi zona, pagar y seguir mi pedido en tiempo real</span></button>
         <button class="acceso" onclick="vista('tienda')"><b>Personal de tienda</b><span>Picker · Supervisor · Encargado · Auditor · con usuario y contraseña</span></button>
@@ -245,6 +358,15 @@
     </div>
   </section>
 </main>
+<footer>
+  <div class="dentro">
+    <div><p class="mision">Una unidad se vende una sola vez, y cada diferencia queda registrada.</p>
+      <p>ExpressYa · cinco Dark Stores · prototipo del Equipo 02 · Dinamita.</p></div>
+    <div><h4>Comprar</h4><a onclick="vista('cliente')">Entrar como cliente</a><a onclick="irA('como')">Cómo funciona</a></div>
+    <div><h4>Personal</h4><a onclick="vista('tienda')">Acceso del personal</a><a href="/docs" target="_blank" rel="noopener">Documentación de la API</a></div>
+  </div>
+  <div class="legal">Ambiente de prueba · Ingeniería de Software · Equipo 02 · Dinamita</div>
+</footer>
 <div id="toast"></div>
 
 <script>
@@ -291,9 +413,14 @@ const sesion = async (rol, nombre, extra = {}) => api('POST', '/v1/demo/sesion',
 function vista(v) {
   ['inicio', 'cliente', 'tienda'].forEach((x) => $('v-' + x).classList.toggle('oculto', x !== v));
   $('btn-inicio').classList.toggle('oculto', v === 'inicio');
+  ['inicio', 'cliente', 'tienda'].forEach((x) => $('m-' + x).classList.toggle('activo', x === v));
+  window.scrollTo(0, 0);
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   VIVO.vista = v; vivo();
 }
+
+function irA(id) { vista('inicio'); setTimeout(() => $(id).scrollIntoView({ behavior: 'smooth' }), 30); }
+function irCarrito() { vista('cliente'); const t = $(cliente() ? 'carrito-tarjeta' : 'registro'); setTimeout(() => t.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); }
 
 // ---------------------------------------------------------------- tiempo real (sondeo ligero, solo con la pestaña visible)
 // Cada consulta mantiene encendido el contenedor de core; por eso se pausa al ocultar la pestaña y el seguimiento
@@ -371,12 +498,15 @@ async function cargarCatalogo(silencioso = false) {
     pintarCarrito(); if (silencioso) marcarVivo();
   } catch (e) { if (!silencioso) $('catalogo').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
+const COLORES = ['linear-gradient(135deg,#2e75b6,#5fa0dc)', 'linear-gradient(135deg,#f28c28,#f6b26b)', 'linear-gradient(135deg,#14284b,#3c5a8f)',
+  'linear-gradient(135deg,#1a7f37,#56b870)', 'linear-gradient(135deg,#7b4bb7,#a983d8)', 'linear-gradient(135deg,#c2410c,#f08a5d)'];
+const colorDe = (sku) => COLORES[[...String(sku)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES.length];
 function pintarCatalogo() {
   $('catalogo').innerHTML = PRODUCTOS.map((p) => {
     const m = maximo(p), q = Math.min(SEL[p.sku] || 1, Math.max(m, 1));
     const estado = p.bloqueado ? '<span class="chip mal">En verificación</span>'
       : m > 0 ? `<span class="chip ok">${p.disponible} disponibles</span>` : '<span class="chip mal">Agotado</span>';
-    return `<div class="producto">
+    return `<div class="producto"><div class="foto" style="background:${colorDe(p.sku)}">${esc((p.descripcion || '?').replace(/^Producto\s+/i, '').charAt(0).toUpperCase())}</div>
       <div class="nombre">${esc(p.descripcion)}</div><div class="muted">${esc(p.sku)}</div>
       <div class="precio">$${dinero(p.precio)}</div><div>${estado}</div>
       ${m > 0 ? `<div class="paso"><button aria-label="Menos" onclick="paso('${p.sku}', -1)">−</button>
@@ -436,6 +566,8 @@ function pintarCarrito() {
   }).join('') + '</table>' : '<p class="muted">Tu carrito está vacío. Agregar al carrito no aparta productos: la reserva empieza al comprar.</p>';
   $('total').textContent = dinero(items.length ? sub + 35 + Number($('propina').value) : 0);
   $('btn-comprar').disabled = !items.length;
+  const n = items.reduce((a, [, q]) => a + Number(q), 0);
+  $('carrito-n').textContent = n; $('carrito-n').classList.toggle('oculto', !n);
 }
 $('propina') && document.addEventListener('change', (e) => { if (e.target.id === 'propina') pintarCarrito(); });
 
