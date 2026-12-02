@@ -7,11 +7,36 @@ from pydantic import BaseModel, Field
 from ..db import transaccion
 from ..pedidos.api import _clave, _verificar_dueno
 from ..pedidos import servicio as pedidos
-from ..seguridad import Usuario, requiere_rol
+from ..seguridad import ROLES_DE_TIENDA, Usuario, exigir_tienda, requiere_rol
 from . import servicio
 
 router = APIRouter(prefix="/v1", tags=["Operación (M5) · C3"])
 OPERACION = ("PICKER", "SUPERVISOR", "ENCARGADO")
+
+
+_TIENDA_DE = {
+    "pedido": "SELECT tienda_id FROM pedidos.pedido WHERE pedido_id = %s",
+    "linea": "SELECT p.tienda_id FROM pedidos.linea_pedido l JOIN pedidos.pedido p USING (pedido_id) WHERE l.linea_id = %s",
+    "faltante": """SELECT p.tienda_id FROM operacion.reporte_faltante f JOIN pedidos.linea_pedido l USING (linea_id)
+                     JOIN pedidos.pedido p USING (pedido_id) WHERE f.faltante_id = %s""",
+    "ajuste": "SELECT tienda_id FROM operacion.ajuste_inventario WHERE ajuste_inv_id = %s",
+}
+
+
+def _misma_tienda(usuario: Usuario, tipo: str, ident: str) -> None:
+    """Personal de tienda: el objeto (pedido, línea, faltante o ajuste) debe ser de su tienda. Si el identificador no es
+    válido o no existe, la operación responde como siempre (404/422) dentro del servicio."""
+    if usuario.tienda_id is None or not (set(usuario.roles) & ROLES_DE_TIENDA):
+        return
+    import uuid
+    try:
+        ident = str(uuid.UUID(str(ident)))
+    except ValueError:
+        return
+    with transaccion() as conn:
+        fila = conn.execute(_TIENDA_DE[tipo], (ident,)).fetchone()
+    if fila:
+        exigir_tienda(usuario, fila["tienda_id"])
 
 
 class Surtido(BaseModel):
@@ -47,12 +72,14 @@ class Autorizacion(BaseModel):
 
 @router.post("/pedidos/{pedido_id}/preparacion", summary="API-OPS-01 IniciarPreparacion (PAGADO → EN_PREPARACION)")
 def iniciar_preparacion(pedido_id: str, request: Request, usuario: Usuario = Depends(requiere_rol(*OPERACION))):
+    _misma_tienda(usuario, "pedido", pedido_id)
     return servicio.iniciar_preparacion(pedido_id, usuario.usuario_id, request.state.correlacion_id)
 
 
 @router.post("/lineas/{linea_id}/surtido", summary="API-OPS-02 SurtirLinea (descuenta vendible y comprometido, ADR-02)")
 def surtir(linea_id: str, cuerpo: Surtido, request: Request, idempotency_key: str = Header(...),
            usuario: Usuario = Depends(requiere_rol("PICKER"))):
+    _misma_tienda(usuario, "linea", linea_id)
     return servicio.surtir(linea_id, cuerpo.cantidad, usuario.usuario_id, _clave(idempotency_key), request.state.correlacion_id)
 
 
@@ -60,6 +87,7 @@ def surtir(linea_id: str, cuerpo: Surtido, request: Request, idempotency_key: st
              summary="API-OPS-07 RegistrarSurtido (encontré N de las pendientes: surte N y reporta la diferencia como faltante)")
 def surtido_verificado(linea_id: str, cuerpo: SurtidoVerificado, request: Request, idempotency_key: str = Header(...),
                        usuario: Usuario = Depends(requiere_rol("PICKER"))):
+    _misma_tienda(usuario, "linea", linea_id)
     return servicio.registrar_surtido(linea_id, cuerpo.encontradas, cuerpo.motivo, cuerpo.descripcion, usuario.usuario_id,
                                       _clave(idempotency_key), request.state.correlacion_id)
 
@@ -67,6 +95,7 @@ def surtido_verificado(linea_id: str, cuerpo: SurtidoVerificado, request: Reques
 @router.post("/lineas/{linea_id}/faltantes", status_code=201, summary="API-OPS-03 ReportarFaltante (bloquea la venta del SKU)")
 def reportar_faltante(linea_id: str, cuerpo: Faltante, request: Request, idempotency_key: str = Header(...),
                       usuario: Usuario = Depends(requiere_rol("PICKER"))):
+    _misma_tienda(usuario, "linea", linea_id)
     return servicio.reportar_faltante(linea_id, cuerpo.encontradas, cuerpo.faltantes, cuerpo.motivo, cuerpo.descripcion,
                                       usuario.usuario_id, _clave(idempotency_key), request.state.correlacion_id)
 
@@ -75,6 +104,7 @@ def reportar_faltante(linea_id: str, cuerpo: Faltante, request: Request, idempot
              summary="API-OPS-04 ValidarFaltante (supervisor ≠ picker; cancelación parcial y reembolso de la mercancía)")
 def validar_faltante(faltante_id: str, cuerpo: Validacion, request: Request, idempotency_key: str = Header(...),
                      usuario: Usuario = Depends(requiere_rol("SUPERVISOR"))):
+    _misma_tienda(usuario, "faltante", faltante_id)
     return servicio.validar_faltante(faltante_id, usuario.usuario_id, cuerpo.valido, cuerpo.evidencia,
                                      _clave(idempotency_key), request.state.correlacion_id)
 
@@ -83,6 +113,7 @@ def validar_faltante(faltante_id: str, cuerpo: Validacion, request: Request, ide
              summary="API-OPS-05 RegistrarConteo (diferencia → discrepancia, SKU bloqueado y ajuste por autorizar)")
 def registrar_conteo(tienda_id: int, sku: str, cuerpo: Conteo, request: Request, idempotency_key: str = Header(...),
                      usuario: Usuario = Depends(requiere_rol(*OPERACION))):
+    exigir_tienda(usuario, tienda_id)
     return servicio.registrar_conteo(tienda_id, sku, cuerpo.cantidad_fisica, usuario.usuario_id, _clave(idempotency_key),
                                      request.state.correlacion_id)
 
@@ -90,6 +121,7 @@ def registrar_conteo(tienda_id: int, sku: str, cuerpo: Conteo, request: Request,
 @router.post("/ajustes-inventario/{ajuste_id}/autorizacion", summary="API-OPS-06 AutorizarAjuste (autorizador ≠ solicitante)")
 def autorizar_ajuste(ajuste_id: str, cuerpo: Autorizacion, request: Request, idempotency_key: str = Header(...),
                      usuario: Usuario = Depends(requiere_rol("SUPERVISOR", "ENCARGADO"))):
+    _misma_tienda(usuario, "ajuste", ajuste_id)
     return servicio.autorizar_ajuste(ajuste_id, usuario.usuario_id, cuerpo.aprobar, cuerpo.evidencia,
                                      _clave(idempotency_key), request.state.correlacion_id)
 
@@ -98,6 +130,7 @@ def autorizar_ajuste(ajuste_id: str, cuerpo: Autorizacion, request: Request, ide
             summary="API-INV-12 HistorialExistencia (quién, qué, cuándo, por qué y pedido afectado)")
 def historial_existencia(tienda_id: int, sku: str, limite: int = Query(200, ge=1, le=1000),
                          usuario: Usuario = Depends(requiere_rol("AUDITOR", "SUPERVISOR", "ENCARGADO"))):
+    exigir_tienda(usuario, tienda_id)
     return servicio.historial_existencia(tienda_id, sku, limite)
 
 
@@ -112,6 +145,7 @@ def historial_pedido(pedido_id: str, usuario: Usuario = Depends(requiere_rol("CL
 @router.get("/tiendas/{tienda_id}/pedidos", summary="Bandeja del picker: pedidos pagados o en preparación de la tienda")
 def pedidos_de_tienda(tienda_id: int, estado: list[str] = Query(["PAGADO", "EN_PREPARACION"]),
                       usuario: Usuario = Depends(requiere_rol(*OPERACION, "AUDITOR"))):
+    exigir_tienda(usuario, tienda_id)
     with transaccion() as conn:
         return {"pedidos": conn.execute(
             """SELECT p.pedido_id, p.estado, p.hora_confirmacion, p.creado_en, p.total,
@@ -127,6 +161,7 @@ def pedidos_de_tienda(tienda_id: int, estado: list[str] = Query(["PAGADO", "EN_P
 
 @router.get("/tiendas/{tienda_id}/faltantes", summary="Bandeja del supervisor: faltantes por validar")
 def faltantes_de_tienda(tienda_id: int, usuario: Usuario = Depends(requiere_rol("SUPERVISOR", "ENCARGADO", "AUDITOR"))):
+    exigir_tienda(usuario, tienda_id)
     with transaccion() as conn:
         return {"faltantes": conn.execute(
             """SELECT f.faltante_id, f.estado, f.motivo, f.encontradas, f.faltantes, f.descripcion AS descripcion_faltante,
@@ -138,6 +173,7 @@ def faltantes_de_tienda(tienda_id: int, usuario: Usuario = Depends(requiere_rol(
 
 @router.get("/tiendas/{tienda_id}/ajustes-inventario", summary="Bandeja del supervisor: ajustes por autorizar")
 def ajustes_de_tienda(tienda_id: int, usuario: Usuario = Depends(requiere_rol("SUPERVISOR", "ENCARGADO", "AUDITOR"))):
+    exigir_tienda(usuario, tienda_id)
     with transaccion() as conn:
         return {"ajustes": conn.execute(
             """SELECT a.ajuste_inv_id AS ajuste_id, a.sku, a.tipo, a.cantidad, a.motivo, a.solicitante_id, a.creado_en,
@@ -157,6 +193,7 @@ def mis_pedidos(usuario: Usuario = Depends(requiere_rol("CLIENTE"))):
 
 @router.get("/tiendas/{tienda_id}/pedidos/{pedido_id}", summary="Detalle del pedido para el personal de la tienda")
 def pedido_de_tienda(tienda_id: int, pedido_id: str, usuario: Usuario = Depends(requiere_rol(*OPERACION, "AUDITOR"))):
+    exigir_tienda(usuario, tienda_id)
     with transaccion() as conn:
         p = pedidos.consultar(conn, servicio._uuid(pedido_id, "pedido_id"))
         if p["tienda_id"] != tienda_id:

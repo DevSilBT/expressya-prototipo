@@ -64,7 +64,7 @@ def test_flujo_de_la_pantalla_cliente_y_tienda(pagos_falso):
     bandeja = cliente.get("/v1/tiendas/5/pedidos", headers=picker).json()["pedidos"]
     assert pid in [str(p["pedido_id"]) for p in bandeja]
     assert cliente.get("/v1/tiendas/5/pedidos", headers=cli).status_code == 403                # el cliente no ve la bandeja
-    assert cliente.get(f"/v1/tiendas/4/pedidos/{pid}", headers=picker).status_code == 404      # otra tienda
+    assert cliente.get(f"/v1/tiendas/4/pedidos/{pid}", headers=picker).status_code == 403      # otra tienda: no es la suya
     assert cliente.post(f"/v1/pedidos/{pid}/preparacion", headers=picker).status_code == 200
     det = cliente.get(f"/v1/tiendas/5/pedidos/{pid}", headers=picker).json()
     linea = det["lineas"][0]["linea_id"]

@@ -125,6 +125,43 @@ paths:
         '409':
           description: RESERVA_VENCIDA (CA-04, INV-15), PAGO_EN_CURSO (ADR-08) o ESTADO_INVALIDO
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+  /v1/acceso/sesion:
+    post:
+      tags: [Acceso del personal (C0)]
+      operationId: iniciarSesionPersonal
+      summary: API-ACC-01 IniciarSesion (correo y contraseña; 5 fallos bloquean 15 min; mensaje único para no revelar cuentas)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [correo, clave], properties: { correo: { type: string }, clave: { type: string, format: password } } }
+      responses:
+        '200': { description: 'Token de turno (8 h), roles, tienda y debe_cambiar_clave', content: { application/json: { schema: { type: object } } } }
+        '401': { description: Credenciales no válidas o cuenta bloqueada, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } } }
+  /v1/acceso/clave:
+    post:
+      tags: [Acceso del personal (C0)]
+      operationId: cambiarClave
+      summary: API-ACC-02 CambiarClave (obligatorio tras una contraseña temporal; anula los tokens anteriores)
+      responses:
+        '200': { description: Token nuevo, content: { application/json: { schema: { type: object } } } }
+        '422': { description: CLAVE_DEBIL, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } } }
+  /v1/acceso/usuarios:
+    get:
+      tags: [Acceso del personal (C0)]
+      operationId: listarCuentas
+      summary: API-ACC-03 ListarCuentas (ADMIN todas; ENCARGADO las de su tienda)
+      responses:
+        '200': { description: Cuentas sin hash de contraseña, content: { application/json: { schema: { type: object } } } }
+    post:
+      tags: [Acceso del personal (C0)]
+      operationId: altaCuenta
+      summary: API-ACC-04 AltaCuenta (contraseña temporal mostrada una vez; ENCARGADO solo PICKER y SUPERVISOR de su tienda)
+      responses:
+        '201': { description: Cuenta creada con clave_temporal, content: { application/json: { schema: { type: object } } } }
+        '403': { description: Fuera de su tienda o rol no permitido, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } } }
+        '409': { description: CORREO_EN_USO, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } } }
   /internal/v1/eventos-pago:
     post:
       tags: [Interno]
@@ -246,7 +283,8 @@ components:
         code:
           type: string
           enum: [AGOTADO, SKU_BLOQUEADO, RESERVA_VENCIDA, RESERVA_NO_ACTIVA, PAGO_EN_CURSO, ESTADO_INVALIDO, CLAVE_REUTILIZADA,
-                 CANTIDAD_INVALIDA, SIN_COBERTURA, NO_AUTORIZADO, NO_AUTENTICADO, NO_ENCONTRADO, PAGOS_NO_DISPONIBLE]
+                 CANTIDAD_INVALIDA, SIN_COBERTURA, NO_AUTORIZADO, NO_AUTENTICADO, NO_ENCONTRADO, PAGOS_NO_DISPONIBLE,
+                 CAMBIO_DE_CLAVE_REQUERIDO, CLAVE_DEBIL, CORREO_EN_USO, CUENTA_PROPIA, TIENDA_REQUERIDA]
         detail: { type: string }
         correlacion_id: { type: string }
         lineas: { type: array, items: { type: object } }

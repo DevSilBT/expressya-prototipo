@@ -64,6 +64,12 @@
   .linea-picker .nombre { font-size:17px; font-weight:600; }
   .cifras { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; font-size:14px; }
   .cifras .clave { background:#fff4e0; padding:1px 8px; border-radius:8px; }
+  .login { max-width:420px; margin:10px auto; }
+  .login input { width:100%; }
+  .login .campo { margin-bottom:12px; }
+  .clave-temporal { font:600 20px/1.3 ui-monospace, Menlo, Consolas, monospace; letter-spacing:1px; background:#fff; border:1px dashed var(--naranja); padding:6px 10px; border-radius:8px; display:inline-block; }
+  .barra-sesion { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+  .enlace { background:none; border:0; color:var(--azul2); text-decoration:underline; cursor:pointer; font-size:13px; padding:0; }
   .nota { background:#eef4fb; border:1px solid #cfe0f3; padding:8px 10px; border-radius:8px; font-size:13px; color:#25466e; }
 </style>
 </head>
@@ -76,7 +82,7 @@
        <button id="btn-inicio" class="oculto" onclick="vista('inicio')">Cambiar de acceso</button></nav>
 </header>
 <main>
-  <div class="demo">Ambiente de prueba. Los accesos son <b>simulados</b> (sin contraseña) y la pasarela de pago es simulada. El inventario, la reserva de 5 minutos y los estados del pedido son reales y se actualizan en vivo.</div>
+  <div class="demo">Ambiente de prueba. El personal entra con <b>usuario y contraseña</b>; el registro del cliente sigue simulado y la pasarela de pago es simulada. El inventario, la reserva de 5 minutos y los estados del pedido son reales y se actualizan en vivo.</div>
 
   <!-- ===================================================== INICIO -->
   <section id="v-inicio">
@@ -85,7 +91,7 @@
       <p class="muted">¿Cómo quieres entrar?</p>
       <div class="accesos">
         <button class="acceso cliente" onclick="vista('cliente')"><b>Soy cliente</b><span>Comprar en mi zona, pagar y seguir mi pedido en tiempo real</span></button>
-        <button class="acceso" onclick="vista('tienda')"><b>Personal de tienda</b><span>Picker · Supervisor · Encargado · Auditor (acceso simulado)</span></button>
+        <button class="acceso" onclick="vista('tienda')"><b>Personal de tienda</b><span>Picker · Supervisor · Encargado · Auditor · con usuario y contraseña</span></button>
       </div>
     </div>
   </section>
@@ -143,17 +149,69 @@
 
   <!-- ===================================================== TIENDA -->
   <section id="v-tienda" class="oculto">
-    <div class="tarjeta">
-      <h2>Personal de la Dark Store</h2>
+    <!-- Inicio de sesión del personal -->
+    <div id="t-login" class="tarjeta login">
+      <h2>Acceso del personal</h2>
+      <p class="muted" style="margin-top:0">Entra con el correo y la contraseña que te entregó tu encargado.</p>
+      <form onsubmit="event.preventDefault(); iniciarSesionStaff()">
+        <div class="campo"><label for="l-correo">Correo</label><input id="l-correo" type="email" autocomplete="username" required></div>
+        <div class="campo"><label for="l-clave">Contraseña</label><input id="l-clave" type="password" autocomplete="current-password" required></div>
+        <button class="btn naranja" id="btn-login" style="width:100%">Iniciar sesión</button>
+      </form>
+      <p class="muted">¿Olvidaste tu contraseña? Pídele a tu encargado que la restablezca. Tras 5 intentos fallidos la cuenta se bloquea 15 minutos.</p>
+      <p id="l-demo-enlace" class="oculto"><button class="enlace" onclick="$('t-demo').classList.toggle('oculto')">Entrar en modo demostración (sin contraseña, solo ambiente de prueba)</button></p>
+    </div>
+
+    <!-- Cambio de contraseña (obligatorio con contraseña temporal) -->
+    <div id="t-cambio" class="tarjeta login oculto">
+      <h2>Cambia tu contraseña</h2>
+      <p class="muted" id="t-cambio-motivo" style="margin-top:0">Usa al menos 10 caracteres con letras y números.</p>
+      <form onsubmit="event.preventDefault(); cambiarClave()">
+        <div class="campo"><label for="c-actual">Contraseña actual</label><input id="c-actual" type="password" autocomplete="current-password" required></div>
+        <div class="campo"><label for="c-nueva">Nueva contraseña</label><input id="c-nueva" type="password" autocomplete="new-password" minlength="10" required></div>
+        <div class="campo"><label for="c-repite">Repite la nueva contraseña</label><input id="c-repite" type="password" autocomplete="new-password" minlength="10" required></div>
+        <div class="fila"><button class="btn naranja">Guardar contraseña</button>
+          <button type="button" class="btn sec" id="c-cancelar" onclick="mostrarPaneles()">Cancelar</button></div>
+      </form>
+    </div>
+
+    <!-- Modo demostración (solo fuera de producción) -->
+    <div id="t-demo" class="tarjeta oculto">
+      <h2>Modo demostración</h2>
       <div class="fila">
         <div><label>Tienda</label><select id="t-tienda"></select></div>
         <div><label>Rol</label><select id="t-rol"><option value="PICKER">Picker</option><option value="SUPERVISOR">Supervisor</option>
           <option value="ENCARGADO">Encargado</option><option value="AUDITOR">Auditor</option></select></div>
         <div><label>Nombre</label><input id="t-nombre" placeholder="Luis (picker)"></div>
         <button class="btn" onclick="entrarTienda()">Entrar</button>
-        <span class="muted" id="t-sesion"></span>
       </div>
-      <p class="muted">Cada rol es una persona distinta: quien reporta un faltante no puede validarlo, y quien cuenta no puede autorizar su ajuste.</p>
+      <p class="muted">Sin contraseña. No existe en producción.</p>
+    </div>
+
+    <!-- Sesión activa -->
+    <div id="t-barra" class="tarjeta oculto">
+      <div class="barra-sesion">
+        <div><b id="s-nombre"></b> · <span id="s-roles"></span> · <span id="s-tienda"></span>
+          <span id="s-tienda-sel" class="oculto"><select id="t-tienda-ver" onchange="cambiarTiendaVista()" aria-label="Tienda a consultar"></select></span></div>
+        <div class="fila"><button class="btn sec" id="s-btn-clave" onclick="mostrarCambio(false)">Cambiar contraseña</button>
+          <button class="btn sec" onclick="salirStaff()">Cerrar sesión</button></div>
+      </div>
+      <p class="muted" style="margin-bottom:0">Cada rol es una persona distinta: quien reporta un faltante no puede validarlo, y quien cuenta no puede autorizar su ajuste.</p>
+    </div>
+
+    <!-- Administración de cuentas: encargado (su tienda) y administración (todas) -->
+    <div id="t-personal" class="oculto">
+      <div class="tarjeta"><h2>Personal y credenciales</h2>
+        <div class="fila">
+          <div><label for="u-nombre">Nombre</label><input id="u-nombre" placeholder="Luis Hernández"></div>
+          <div><label for="u-correo">Correo</label><input id="u-correo" type="email" placeholder="luis@expressya.mx"></div>
+          <div><label for="u-rol">Rol</label><select id="u-rol" onchange="tiendaSegunRol()"></select></div>
+          <div id="u-tienda-campo"><label for="u-tienda">Tienda</label><select id="u-tienda"></select></div>
+          <button class="btn naranja" onclick="altaUsuario()">Dar de alta</button>
+        </div>
+        <div id="u-clave" style="margin-top:12px"></div>
+        <div id="u-lista" style="margin-top:12px"></div>
+      </div>
     </div>
 
     <div id="t-picker" class="oculto">
@@ -171,7 +229,7 @@
           <button class="btn" onclick="contar()">Registrar conteo</button></div>
         <p class="muted">Si no coincide con el sistema, el producto se bloquea para la venta y se crea un ajuste que debe autorizar otra persona.</p></div>
       <div class="tarjeta"><h2>Ajustes por autorizar</h2><div id="ajustes"></div></div>
-      <div class="tarjeta"><h2>Caso del profesor: lógico 3, físico 2</h2>
+      <div class="tarjeta" id="t-zeta"><h2>Caso del profesor: lógico 3, físico 2</h2>
         <p class="muted" style="margin-top:0">Deja el «Producto Zeta» con inventario lógico de 3 unidades en la Dark Store 5 (CP 53400).
           Solo sube el saldo con un movimiento auditado y únicamente si no hay un caso abierto. No existe en producción.</p>
         <button class="btn naranja" onclick="prepararZeta()">Preparar escenario Zeta</button><div id="zeta-res"></div></div>
@@ -217,7 +275,14 @@ async function api(metodo, ruta, { token, cuerpo, clave } = {}) {
   if (clave) h['Idempotency-Key'] = clave;
   const r = await fetch(ruta, { method: metodo, headers: h, body: cuerpo ? JSON.stringify(cuerpo) : undefined });
   let datos = {}; try { datos = await r.json(); } catch (e) {}
-  if (!r.ok) { const e = new Error(datos.detail || datos.code || ('HTTP ' + r.status)); e.status = r.status; e.datos = datos; throw e; }
+  if (!r.ok) {
+    const e = new Error(datos.detail || datos.code || ('HTTP ' + r.status)); e.status = r.status; e.datos = datos;
+    if (token && STAFF && token === STAFF.token && STAFF.cred) {          // sesión del personal anulada o vencida
+      if (r.status === 401 && ruta !== '/v1/acceso/clave') { mostrarLogin('Tu sesión terminó; vuelve a iniciar sesión'); e.message = 'Sesión terminada'; }
+      else if (datos.code === 'CAMBIO_DE_CLAVE_REQUERIDO') { STAFF.cambiar = true; guardarSesion(); mostrarCambio(true); }
+    }
+    throw e;
+  }
   return datos;
 }
 const sesion = async (rol, nombre, extra = {}) => api('POST', '/v1/demo/sesion', { cuerpo: { rol, nombre, ...extra } });
@@ -260,8 +325,10 @@ async function iniciar() {
     $('r-cp').innerHTML = cps.map((cp) => `<option>${cp}</option>`).join('');
     $('t-tienda').innerHTML = TIENDAS.map((t) => `<option value="${t.tienda_id}">${t.tienda_id} · ${esc(t.nombre)}</option>`).join('');
   } catch (e) { aviso('No se pudo cargar la lista de tiendas: ' + e.message, 'mal'); }
+  try { CONFIG = await api('GET', '/v1/acceso/configuracion'); } catch (e) {}
   const c = leer('cliente');
   if (c) mostrarTiendaCliente(c);
+  restaurarSesion();
   const h = location.hash.slice(1);
   vista(['cliente', 'tienda'].includes(h) ? h : 'inicio');
 }
@@ -473,26 +540,186 @@ async function verPedido(id, silencioso = false) {
       <div class="t">${esc(e.titulo)}</div><div class="d">${esc(e.detalle)}</div></li>`).join('')}</ul>${espera}`;
   if (silencioso) marcarVivo();
 }
-// ---------------------------------------------------------------- tienda
-let STAFF = null;
-async function entrarTienda() {
+// ---------------------------------------------------------------- tienda: sesión del personal (usuario y contraseña)
+// La sesión vive en sessionStorage: cada pestaña puede tener a una persona distinta (picker en una, supervisor en otra).
+let STAFF = null, CONFIG = { demostracion: false };
+const ROL_TXT = { PICKER: 'Picker', SUPERVISOR: 'Supervisor', ENCARGADO: 'Encargado', AUDITOR: 'Auditor', ATENCION: 'Atención',
+  FINANZAS: 'Finanzas', ADMIN: 'Administración' };
+const ROLES_TIENDA = ['PICKER', 'SUPERVISOR', 'ENCARGADO'];
+const tiene = (...r) => !!STAFF && STAFF.roles.some((x) => r.includes(x));
+const nombreTienda = (id) => { const t = TIENDAS.find((x) => x.tienda_id === Number(id)); return t ? `${t.tienda_id} · ${t.nombre}` : `Tienda ${id}`; };
+function guardarSesion() { try { sessionStorage.setItem('ey_staff_sesion', JSON.stringify(STAFF)); } catch (e) { memoria.staff_sesion = STAFF; } }
+function leerSesion() { try { const v = sessionStorage.getItem('ey_staff_sesion'); if (v) return JSON.parse(v); } catch (e) {} return memoria.staff_sesion || null; }
+function borrarSesion() { try { sessionStorage.removeItem('ey_staff_sesion'); } catch (e) {} delete memoria.staff_sesion; }
+
+async function iniciarSesionStaff() {
+  const correo = $('l-correo').value.trim(), clave = $('l-clave').value;
+  if (!correo || !clave) return aviso('Escribe tu correo y tu contraseña', 'aviso');
+  $('btn-login').disabled = true;
+  try {
+    const s = await api('POST', '/v1/acceso/sesion', { cuerpo: { correo, clave } });
+    $('l-clave').value = '';
+    abrirSesion({ token: s.token, usuario_id: s.usuario_id, nombre: s.nombre, roles: s.roles, tienda_id: s.tienda_id, cred: true, cambiar: s.debe_cambiar_clave });
+  } catch (e) {
+    aviso(e.status === 401 ? 'Correo o contraseña incorrectos, o la cuenta está bloqueada 15 minutos por intentos fallidos' : e.message, 'mal');
+  } finally { $('btn-login').disabled = false; }
+}
+
+async function entrarTienda() {                       // modo demostración (sin contraseña; no existe en producción)
   const rol = $('t-rol').value, tienda = Number($('t-tienda').value);
   const nombre = $('t-nombre').value.trim() || rol.toLowerCase();
   const previos = leer('staff') || {};
   const clave = rol + ':' + nombre;                                     // misma persona → misma identidad simulada
   try {
-    const s = await sesion(rol, nombre, { tienda_id: tienda, usuario_id: previos[clave] || null });
+    const s = await sesion(rol, nombre, { tienda_id: rol === 'AUDITOR' ? null : tienda, usuario_id: previos[clave] || null });
     previos[clave] = s.usuario_id; guardar('staff', previos);
-    STAFF = { ...s, tienda };
-    $('t-sesion').textContent = `Sesión: ${nombre} (${rol}) · tienda ${tienda}`;
-    $('t-picker').classList.toggle('oculto', rol !== 'PICKER');
-    $('t-supervisor').classList.toggle('oculto', !['SUPERVISOR', 'ENCARGADO'].includes(rol));
-    $('t-auditor').classList.toggle('oculto', !['AUDITOR', 'SUPERVISOR', 'ENCARGADO'].includes(rol));
-    const prods = (await api('GET', '/v1/catalogo?codigo_postal=' + (TIENDAS.find((t) => t.tienda_id === tienda).codigos_postales[0] || '00000'))).productos;
+    abrirSesion({ token: s.token, usuario_id: s.usuario_id, nombre, roles: [rol], tienda_id: rol === 'AUDITOR' ? null : tienda, cred: false, verTienda: tienda });
+  } catch (e) { aviso(e.message, 'mal'); }
+}
+
+function abrirSesion(s) {
+  STAFF = { ...s, tienda: s.tienda_id || s.verTienda || (TIENDAS[0] && TIENDAS[0].tienda_id) || 1 };
+  guardarSesion();
+  if (s.cambiar) return mostrarCambio(true);
+  mostrarPaneles();
+}
+
+function ocultarTodoTienda() {
+  ['t-login', 't-demo', 't-cambio', 't-barra', 't-picker', 't-supervisor', 't-auditor', 't-personal', 't-pedido']
+    .forEach((id) => $(id).classList.add('oculto'));
+}
+function mostrarLogin(mensaje) {
+  STAFF = null; borrarSesion(); ocultarTodoTienda();
+  $('t-login').classList.remove('oculto');
+  $('l-demo-enlace').classList.toggle('oculto', !CONFIG.demostracion);
+  if (mensaje) aviso(mensaje, 'aviso');
+}
+function mostrarCambio(obligatorio) {
+  ocultarTodoTienda(); $('t-cambio').classList.remove('oculto');
+  $('c-cancelar').classList.toggle('oculto', obligatorio);
+  $('t-cambio-motivo').textContent = obligatorio
+    ? 'Entraste con una contraseña temporal. Crea una propia para continuar: al menos 10 caracteres con letras y números.'
+    : 'Al menos 10 caracteres con letras y números. Las demás sesiones abiertas de tu cuenta se cerrarán.';
+  ['c-actual', 'c-nueva', 'c-repite'].forEach((id) => ($(id).value = ''));
+  $('c-actual').focus();
+}
+async function cambiarClave() {
+  const actual = $('c-actual').value, nueva = $('c-nueva').value;
+  if (nueva !== $('c-repite').value) return aviso('Las dos contraseñas nuevas no coinciden', 'aviso');
+  try {
+    const r = await api('POST', '/v1/acceso/clave', { token: STAFF.token, cuerpo: { actual, nueva } });
+    STAFF.token = r.token; STAFF.cambiar = false; guardarSesion();
+    aviso('Contraseña actualizada'); mostrarPaneles();
+  } catch (e) { if (STAFF) aviso(e.status === 401 ? 'La contraseña actual no es correcta' : e.message, 'mal'); }
+}
+async function salirStaff() {
+  if (STAFF && STAFF.cred) { try { await api('POST', '/v1/acceso/salir', { token: STAFF.token }); } catch (e) {} }
+  mostrarLogin(); aviso('Sesión cerrada');
+}
+
+function mostrarPaneles() {
+  ocultarTodoTienda(); $('t-barra').classList.remove('oculto');
+  $('s-nombre').textContent = STAFF.nombre;
+  $('s-roles').textContent = STAFF.roles.map((r) => ROL_TXT[r] || r).join(', ') + (STAFF.cred ? '' : ' (demostración)');
+  $('s-tienda').textContent = STAFF.tienda_id ? 'Dark Store ' + nombreTienda(STAFF.tienda_id) : 'Todas las tiendas';
+  $('s-btn-clave').classList.toggle('oculto', !STAFF.cred);
+  const opera = tiene('PICKER', 'SUPERVISOR', 'ENCARGADO', 'AUDITOR');
+  const elige = opera && !STAFF.tienda_id;                                   // auditor: consulta cualquier tienda
+  $('s-tienda-sel').classList.toggle('oculto', !elige);
+  if (elige) { $('t-tienda-ver').innerHTML = TIENDAS.map((t) => `<option value="${t.tienda_id}">${esc(nombreTienda(t.tienda_id))}</option>`).join('');
+               $('t-tienda-ver').value = STAFF.tienda; }
+  $('t-picker').classList.toggle('oculto', !tiene('PICKER'));
+  $('t-supervisor').classList.toggle('oculto', !tiene('SUPERVISOR', 'ENCARGADO'));
+  $('t-auditor').classList.toggle('oculto', !tiene('AUDITOR', 'SUPERVISOR', 'ENCARGADO'));
+  $('t-zeta').classList.toggle('oculto', !CONFIG.demostracion);
+  const administra = tiene('ADMIN') || (STAFF.cred && tiene('ENCARGADO'));
+  $('t-personal').classList.toggle('oculto', !administra);
+  if (opera) {
+    cargarProductosTienda();
+    if (tiene('PICKER')) bandejaPicker();
+    if (tiene('SUPERVISOR', 'ENCARGADO')) bandejaSupervisor();
+    if (!tiene('PICKER')) pedidosTienda();
+  }
+  if (administra) { prepararAlta(); listarUsuarios(); }
+}
+function cambiarTiendaVista() { STAFF.tienda = Number($('t-tienda-ver').value); guardarSesion(); mostrarPaneles(); }
+async function cargarProductosTienda() {
+  try {
+    const t = TIENDAS.find((x) => x.tienda_id === Number(STAFF.tienda));
+    const prods = (await api('GET', '/v1/catalogo?codigo_postal=' + ((t && t.codigos_postales[0]) || '00000'))).productos;
     const opts = prods.map((p) => `<option value="${p.sku}">${esc(p.descripcion)} (${p.sku})</option>`).join('');
     $('cnt-sku').innerHTML = opts; $('h-sku').innerHTML = opts;
-    if (rol === 'PICKER') bandejaPicker(); else if (rol !== 'AUDITOR') bandejaSupervisor(); if (rol !== 'PICKER') pedidosTienda();
-  } catch (e) { aviso(e.message, 'mal'); }
+  } catch (e) { $('cnt-sku').innerHTML = ''; $('h-sku').innerHTML = ''; }
+}
+async function restaurarSesion() {
+  const s = leerSesion();
+  if (!s) return mostrarLogin();
+  STAFF = s;
+  if (!s.cred) return mostrarPaneles();
+  try {
+    const yo = await api('GET', '/v1/acceso/yo', { token: s.token });
+    STAFF.cambiar = yo.debe_cambiar_clave; guardarSesion();
+    if (yo.debe_cambiar_clave) mostrarCambio(true); else mostrarPaneles();
+  } catch (e) { /* api() ya mostró el inicio de sesión si el token dejó de ser válido */ }
+}
+
+// ---------------------------------------------------------------- administración de cuentas (encargado: su tienda; administración: todas)
+const ROLES_ALTA = { ADMIN: ['PICKER', 'SUPERVISOR', 'ENCARGADO', 'AUDITOR', 'ATENCION', 'FINANZAS', 'ADMIN'], ENCARGADO: ['PICKER', 'SUPERVISOR'] };
+function prepararAlta() {
+  const roles = tiene('ADMIN') ? ROLES_ALTA.ADMIN : ROLES_ALTA.ENCARGADO;
+  $('u-rol').innerHTML = roles.map((r) => `<option value="${r}">${ROL_TXT[r]}</option>`).join('');
+  const tiendas = tiene('ADMIN') ? TIENDAS : TIENDAS.filter((t) => t.tienda_id === STAFF.tienda_id);
+  $('u-tienda').innerHTML = tiendas.map((t) => `<option value="${t.tienda_id}">${esc(nombreTienda(t.tienda_id))}</option>`).join('');
+  $('u-tienda').disabled = !tiene('ADMIN');
+  tiendaSegunRol();
+}
+function tiendaSegunRol() { $('u-tienda-campo').classList.toggle('oculto', !ROLES_TIENDA.includes($('u-rol').value)); }
+function mostrarClave(r, accion) {
+  $('u-clave').innerHTML = `<div class="nota"><b>${esc(accion)}: ${esc(r.nombre)}</b> &lt;${esc(r.correo)}&gt;<br>
+    Contraseña temporal: <span class="clave-temporal" id="u-clave-txt">${esc(r.clave_temporal)}</span>
+    <button class="btn sec" onclick="copiarClave()">Copiar</button><br>
+    <span class="muted">Entrégala en persona. Se pedirá cambiarla en el primer acceso y no se volverá a mostrar.</span>
+    <button class="enlace" onclick="$('u-clave').innerHTML=''">Ocultar</button></div>`;
+}
+async function copiarClave() {
+  try { await navigator.clipboard.writeText($('u-clave-txt').textContent); aviso('Contraseña copiada'); }
+  catch (e) { aviso('No se pudo copiar; cópiala a mano', 'aviso'); }
+}
+async function altaUsuario() {
+  const rol = $('u-rol').value;
+  const cuerpo = { nombre: $('u-nombre').value.trim(), correo: $('u-correo').value.trim().toLowerCase(), rol,
+                   tienda_id: ROLES_TIENDA.includes(rol) ? Number($('u-tienda').value) : null };
+  if (cuerpo.nombre.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cuerpo.correo)) return aviso('Escribe el nombre y un correo válido', 'aviso');
+  try {
+    const r = await api('POST', '/v1/acceso/usuarios', { token: STAFF.token, cuerpo });
+    mostrarClave(r, 'Cuenta creada'); $('u-nombre').value = ''; $('u-correo').value = ''; listarUsuarios();
+  } catch (e) { aviso(e.datos?.code === 'CORREO_EN_USO' ? 'Ya existe una cuenta con ese correo' : e.message, 'mal'); }
+}
+async function listarUsuarios() {
+  try {
+    const d = await api('GET', '/v1/acceso/usuarios', { token: STAFF.token });
+    const estado = (u) => !u.activo ? '<span class="chip mal">Baja</span>' : u.bloqueado ? '<span class="chip mal">Bloqueada</span>'
+      : u.debe_cambiar_clave ? '<span class="chip aviso">Contraseña temporal</span>' : '<span class="chip ok">Activa</span>';
+    $('u-lista').innerHTML = d.usuarios.length ? '<table><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Tienda</th><th>Estado</th><th>Último acceso</th><th></th></tr>' +
+      d.usuarios.map((u) => `<tr><td>${esc(u.nombre)}</td><td>${esc(u.correo)}</td><td>${u.roles.map((r) => ROL_TXT[r] || r).join(', ')}</td>
+        <td>${u.tienda_id ?? '—'}</td><td>${estado(u)}</td><td>${u.ultimo_acceso ? new Date(u.ultimo_acceso).toLocaleString() : '—'}</td>
+        <td class="fila">${String(u.usuario_id) === String(STAFF.usuario_id) ? '<span class="muted">Tu cuenta</span>' : `
+          <button class="btn sec" onclick="restablecerUsuario('${u.usuario_id}')">Restablecer contraseña</button>
+          ${u.activo ? `<button class="btn rojo" onclick="bajaUsuario('${u.usuario_id}', false)">Dar de baja</button>`
+                     : `<button class="btn" onclick="bajaUsuario('${u.usuario_id}', true)">Reactivar</button>`}`}</td></tr>`).join('') + '</table>'
+      : '<p class="muted">Todavía no hay cuentas.</p>';
+  } catch (e) { $('u-lista').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+async function restablecerUsuario(id) {
+  if (!confirm('¿Generar una contraseña temporal nueva? Se cerrarán las sesiones abiertas de esa persona.')) return;
+  try { mostrarClave(await api('POST', `/v1/acceso/usuarios/${id}/restablecer`, { token: STAFF.token }), 'Contraseña restablecida'); listarUsuarios(); }
+  catch (e) { aviso(e.message, 'mal'); }
+}
+async function bajaUsuario(id, reactivar) {
+  if (!reactivar && !confirm('¿Dar de baja esta cuenta? Su sesión se cerrará de inmediato.')) return;
+  try { await api('POST', `/v1/acceso/usuarios/${id}/${reactivar ? 'reactivar' : 'baja'}`, { token: STAFF.token });
+        aviso(reactivar ? 'Cuenta reactivada' : 'Cuenta dada de baja'); listarUsuarios(); }
+  catch (e) { aviso(e.message, 'mal'); }
 }
 const T = () => `/v1/tiendas/${STAFF.tienda}`;
 

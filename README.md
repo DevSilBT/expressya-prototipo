@@ -182,3 +182,29 @@ python3 infra/carga/carga.py --url https://<core> latencia
 python3 infra/carga/carga.py --url https://<core> todo -n 200 -c 15    # límites: 2 000 solicitudes, 30 concurrentes
 bash infra/azure/probar_zeta.sh                                         # caso Zeta en Azure con evidencia
 ```
+
+## Credenciales del personal (C0 · ADR-25)
+
+El personal de tienda entra en `/app` → **Personal de tienda** con **correo y contraseña**. El registro del cliente sigue
+simulado. El modo demostración sin contraseña aparece como enlace solo fuera de producción y, con `AMBIENTE=produccion`,
+la API rechaza cualquier token de demostración.
+
+| Regla | Cómo se cumple |
+|---|---|
+| Contraseñas | Hash scrypt con sal (`core/app/acceso/claves.py`); nunca se guardan ni se registran en claro. Mínimo 10 caracteres con letras y números. |
+| Primer acceso | La cuenta nace con una contraseña temporal que se muestra una sola vez a quien la crea; mientras no se cambie, la API solo permite `/v1/acceso/yo`, `/clave` y `/salir`. |
+| Bloqueo | 5 intentos fallidos seguidos bloquean la cuenta 15 minutos. El mensaje es el mismo para correo inexistente, contraseña incorrecta o cuenta bloqueada. |
+| Turno | Token de 8 horas. Baja, restablecimiento, cambio de contraseña o «Cerrar sesión» anulan de inmediato los tokens anteriores (`version_sesion`). |
+| Tienda propia | Picker, supervisor y encargado solo operan la tienda de su cuenta (403 en cualquier otra). El auditor consulta todas. |
+| Quién administra | `ADMIN`: cualquier cuenta. `ENCARGADO`: pickers y supervisores de su tienda. Nadie administra su propia cuenta. |
+| Bitácora | `acceso.evento_acceso` (solo inserciones): inicios correctos y fallidos, bloqueos, altas, bajas, restablecimientos y cambios. |
+
+**Primer administrador**
+- Local: `docker compose exec core python -m app.acceso.alta --nombre "Administración" --correo admin@expressya.local --rol ADMIN`
+  (imprime la contraseña temporal una vez).
+- Azure (Cloud Shell, después de `actualizar.sh` con el commit nuevo): `CORREO=tu-correo@dominio bash infra/azure/admin_inicial.sh`.
+  Guarda la contraseña temporal como secreto, core crea la cuenta al arrancar solo si aún no hay ningún ADMIN y la terminal
+  la muestra una vez.
+
+Después, el ADMIN da de alta a los encargados y cada encargado a los pickers y supervisores de su tienda desde la sección
+**Personal y credenciales**. Pruebas: `tests/test_credenciales.py`.

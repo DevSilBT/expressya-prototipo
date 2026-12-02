@@ -98,4 +98,5 @@ def test_escenario_zeta_requiere_personal_y_no_existe_en_produccion(monkeypatch)
     assert cliente.post("/v1/demo/escenario-zeta", headers=sesion("CLIENTE", "Ana")).status_code == 403
     encargado = sesion("ENCARGADO", "Rosa", tienda_id=5)          # token emitido antes de simular producción
     monkeypatch.setattr(ajustes, "ambiente", "produccion")
-    assert cliente.post("/v1/demo/escenario-zeta", headers=encargado).status_code == 404
+    # En producción el endpoint no existe y, además, los tokens de demostración ya no se aceptan (401).
+    assert cliente.post("/v1/demo/escenario-zeta", headers=encargado).status_code in (401, 404)

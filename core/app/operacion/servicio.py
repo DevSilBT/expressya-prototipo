@@ -49,12 +49,18 @@ def preparar_escenario(tienda_id: int, sku: str, objetivo: int, actor: str) -> d
 
 
 def nombres(conn, ids) -> dict:
-    """Nombre visible de quien operó (sesiones simuladas; en producción vendrá del proveedor de identidad)."""
+    """Nombre visible de quien operó: cuentas con credenciales (acceso.usuario) o sesiones de demostración."""
     ids = sorted({str(i) for i in ids if i})
     if not ids:
         return {}
     return {str(f["usuario_id"]): f for f in conn.execute(
-        "SELECT usuario_id, nombre, rol, tienda_id FROM acceso.sesion_demo WHERE usuario_id::text = ANY(%s)", (ids,)).fetchall()}
+        """SELECT u.usuario_id, u.nombre, (SELECT min(r.rol) FROM acceso.usuario_rol r WHERE r.usuario_id = u.usuario_id) AS rol,
+                  u.tienda_id
+             FROM acceso.usuario u WHERE u.usuario_id::text = ANY(%s)
+           UNION ALL
+           SELECT d.usuario_id, d.nombre, d.rol, d.tienda_id FROM acceso.sesion_demo d
+            WHERE d.usuario_id::text = ANY(%s)
+              AND NOT EXISTS (SELECT 1 FROM acceso.usuario u WHERE u.usuario_id = d.usuario_id)""", (ids, ids)).fetchall()}
 
 
 def detalle_para_tienda(conn, pedido_id: str) -> dict:
