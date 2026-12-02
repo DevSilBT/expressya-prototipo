@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, conlist
 
 from ..db import transaccion
 from ..errores import ErrorNegocio
-from ..seguridad import Usuario, requiere_rol, requiere_servicio
+from ..seguridad import ROLES_DE_TIENDA, Usuario, requiere_rol, requiere_servicio
 from . import servicio
 
 router = APIRouter(tags=["Pedidos (M2)"])
@@ -53,8 +53,13 @@ def iniciar_checkout(cuerpo: CheckoutEntrada, request: Request, idempotency_key:
 
 
 def _verificar_dueno(conn, pedido_id: str, usuario: Usuario):
-    """Un CLIENTE solo ve y paga sus propios pedidos; si no es suyo responde 404 (no revela que existe)."""
+    """Un CLIENTE solo ve y paga sus propios pedidos; si no es suyo responde 404 (no revela que existe).
+    El personal de una tienda (picker, supervisor, encargado) solo ve pedidos de su tienda; el auditor y Atención, todos."""
     if set(usuario.roles) - {"CLIENTE"}:
+        if usuario.tienda_id is not None and set(usuario.roles) & ROLES_DE_TIENDA:
+            fila = conn.execute("SELECT tienda_id FROM pedidos.pedido WHERE pedido_id::text = %s", (str(pedido_id),)).fetchone()
+            if fila and int(fila["tienda_id"]) != int(usuario.tienda_id):
+                raise ErrorNegocio("NO_ENCONTRADO", "Pedido inexistente")
         return
     fila = conn.execute("SELECT cliente_id::text AS c FROM pedidos.pedido WHERE pedido_id = %s", (pedido_id,)).fetchone()
     if not fila or fila["c"] != usuario.usuario_id:

@@ -166,3 +166,23 @@ def test_la_bitacora_muestra_el_nombre_de_la_cuenta():
     with transaccion() as conn:
         n = servicio.nombres(conn, [uid])
     assert n[uid]["nombre"] == "Paula Picker" and n[uid]["rol"] == "PICKER" and n[uid]["tienda_id"] == 3
+
+
+def test_supervisor_no_ve_pedidos_de_otra_tienda_y_el_auditor_si(pagos_falso):
+    import uuid as _u
+    adm = admin()
+    ana = {"Authorization": cliente.post("/v1/demo/sesion", json={"nombre": "Ana", "rol": "CLIENTE"}).json()["token"]}
+    r = cliente.post("/v1/pedidos", headers={**ana, "Idempotency-Key": f"K1-{_u.uuid4()}"},
+                     json={"codigo_postal": "53200", "lineas": [{"sku": "SKU-A", "cantidad": 1}], "envio": 35, "propina": 0})
+    assert r.status_code == 201 and r.json()["tienda_id"] == 3, r.text
+    pid = r.json()["pedido_id"]
+    c5, t5, _ = cuenta(adm, "SUPERVISOR", 5)
+    c3, t3, _ = cuenta(adm, "SUPERVISOR", 3)
+    ca, ta, _ = cuenta(adm, "AUDITOR", None)
+    sup5, sup3, aud = primer_acceso(c5, t5, "Supervisor-5-2026"), primer_acceso(c3, t3, "Supervisor-3-2026"), primer_acceso(ca, ta, "Auditor-2026x")
+    for ruta in (f"/v1/pedidos/{pid}", f"/v1/pedidos/{pid}/historial", f"/v1/pedidos/{pid}/bitacora?vista=personal"):
+        assert cliente.get(ruta, headers=sup5).status_code == 404, ruta
+        assert cliente.get(ruta, headers=sup3).status_code == 200, ruta
+        assert cliente.get(ruta, headers=aud).status_code == 200, ruta
+    for t in (1, 2, 3, 4, 5):
+        assert cliente.get(f"/v1/tiendas/{t}/pedidos", headers=aud).status_code == 200
