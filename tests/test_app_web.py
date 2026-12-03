@@ -156,3 +156,26 @@ def test_solo_un_cliente_registrado_puede_comprar():
     assert cliente.post("/v1/pedidos", headers={**sup, **clave("K1")}, json=pedido).status_code == 403
     vencido = {"Authorization": "Bearer token-que-no-es-valido"}
     assert cliente.post("/v1/pedidos", headers={**vencido, **clave("K1")}, json=pedido).status_code == 401
+
+
+def test_cliente_cancela_su_reserva_antes_de_pagar():
+    """API-INV-05 (CLIENTE_CANCELA): sin cobro, unidades devueltas al instante, idempotente y sin carrera con el pago."""
+    def disponible():
+        c = cliente.get("/v1/catalogo", params={"codigo_postal": "53200"}).json()
+        return next(p for p in c["productos"] if p["sku"] == "SKU-B")["disponible"]
+    cli, otro = sesion("CLIENTE", "Rita"), sesion("CLIENTE", "Otro")
+    antes = disponible()
+    r = cliente.post("/v1/pedidos", headers={**cli, **clave("K1")},
+                     json={"codigo_postal": "53200", "lineas": [{"sku": "SKU-B", "cantidad": 1}], "envio": 35, "propina": 0})
+    assert r.status_code == 201, r.text
+    pid = r.json()["pedido_id"]
+    assert disponible() == antes - 1
+    assert cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**otro, **clave("CR")}).status_code == 404   # no es suyo
+    k = clave("CR")
+    c1 = cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **k})
+    assert c1.status_code == 200 and c1.json()["estado"] == "ABANDONADO" and c1.json()["reserva"] == "LIBERADA", c1.text
+    assert cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **k}).json() == c1.json()      # misma clave
+    assert disponible() == antes                                                                               # al instante
+    assert cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **clave("CR")}).status_code == 409
+    assert cliente.post(f"/v1/pedidos/{pid}/pago", headers={**cli, **clave("K2")}).status_code == 409          # ya no se cobra
+    assert cliente.get(f"/v1/pedidos/{pid}", headers=cli).json()["estado"] == "ABANDONADO"

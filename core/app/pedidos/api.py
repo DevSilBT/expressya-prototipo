@@ -95,6 +95,14 @@ def iniciar_pago(pedido_id: str, request: Request, idempotency_key: str = Header
     return servicio.iniciar_pago(pedido_id, _clave(idempotency_key), request.state.correlacion_id)
 
 
+@router.post("/v1/pedidos/{pedido_id}/cancelar-reserva", summary="API-INV-05 LiberarReserva (CLIENTE_CANCELA): cancelar antes de pagar")
+def cancelar_reserva(pedido_id: str, request: Request, idempotency_key: str = Header(...),
+                     usuario: Usuario = Depends(requiere_rol("CLIENTE"))):
+    with transaccion() as conn:
+        _verificar_dueno(conn, pedido_id, usuario)
+    return servicio.cancelar_reserva(pedido_id, str(usuario.usuario_id), _clave(idempotency_key), request.state.correlacion_id)
+
+
 @router.post("/internal/v1/eventos-pago", status_code=200, summary="Entrega de eventos de Pagos (bandeja de salida de M4)")
 def recibir_evento_pago(evento: EventoPago, request: Request, servicio_origen: str = Depends(requiere_servicio)):
     if evento.estado == "EN_REVISION_FINANZAS":

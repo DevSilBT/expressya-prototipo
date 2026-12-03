@@ -49,6 +49,8 @@ def _texto(tipo: str, d: dict, nombre) -> tuple[str, str] | None:
         return "La reserva venció", "Pasaron los 5 minutos sin pago: los productos se liberaron y no hubo cobro."
     if tipo in ("ReservaLiberada", "ReservaLiberadaPorAgotamiento"):
         return "Reserva liberada", "Los productos apartados se liberaron; no hubo cobro."
+    if tipo == "PedidoAbandonado":
+        return "Cancelaste tu reserva", "Los productos se liberaron al instante y no hubo ningún cobro."
     if tipo == "PagoSolicitado":
         return "Pago en proceso", f"Se solicitó el cobro de {_dinero(d.get('monto', 0))}."
     if tipo == "PagoResultado":
@@ -89,7 +91,7 @@ def _texto(tipo: str, d: dict, nombre) -> tuple[str, str] | None:
 
 # Varios eventos nacen en la misma transacción (p. ej. faltante validado + solicitud de reembolso) con microsegundos de
 # diferencia; dentro de esa ráfaga se ordenan como los lee una persona: causa antes que consecuencia.
-RANGO = {"PedidoCreado": 0, "ReservaCreada": 1, "SolicitudReservaRechazada": 1, "PagoSolicitado": 2, "PagoResultado": 3,
+RANGO = {"PedidoCreado": 0, "ReservaCreada": 1, "SolicitudReservaRechazada": 1, "PagoSolicitado": 2, "PagoResultado": 3, "PedidoAbandonado": 3,
          "PEDIDO_CONFIRMADO": 3, "PAGO_RECHAZADO": 3, "ReservaConfirmada": 4, "ReservaLiberada": 4, "ReservaExpirada": 4,
          "ReservaLiberadaPorAgotamiento": 4, "PreparacionIniciada": 5, "FaltanteValidado": 7, "FaltanteNoValidado": 7,
          "SolicitudAjusteCobro": 8, "PedidoPreparado": 9, "REEMBOLSO_CONFIRMADO": 10}

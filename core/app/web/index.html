@@ -304,7 +304,8 @@
             <div class="contador" id="contador">05:00</div>
             <p>Pedido <code id="r-pedido"></code> · Tienda <b id="r-tienda"></b> · Total $<b id="r-total"></b></p>
             <div class="fila"><button class="btn naranja" id="btn-pagar" onclick="pagar()">Pagar</button>
-              <button class="btn sec" onclick="abandonar()">Abandonar</button></div>
+              <button class="btn sec" id="btn-cancelar" onclick="abandonar()">Cancelar reserva</button></div>
+            <p class="muted">Si cancelas, no se cobra nada y los productos se liberan al instante.</p>
           </div>
         </div>
       </div>
@@ -440,7 +441,7 @@ const $ = (id) => document.getElementById(id);
 const dinero = (x) => Number(x || 0).toFixed(2);
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'k-' + Date.now() + '-' + Math.random().toString(16).slice(2));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ESTADOS = { RESERVADO: 'aviso', PAGADO: 'ok', EN_PREPARACION: 'aviso', COMPLETO: 'ok', PARCIAL: 'aviso', NO_PAGADO: 'mal',
+const ESTADOS = { RESERVADO: 'aviso', PAGADO: 'ok', EN_PREPARACION: 'aviso', COMPLETO: 'ok', PARCIAL: 'aviso', NO_PAGADO: 'mal', ABANDONADO: 'mal',
   CANCELADO_TOTAL: 'mal', PAGO_INCIERTO: 'aviso', PAGO_SOLICITADO: 'aviso', PAGO_SIN_EXISTENCIA: 'mal', ESPERANDO_DECISION: 'mal',
   RESERVA_VENCIDA: 'mal', REEMBOLSADO: 'ok', NORMAL: 'ok', EN_VERIFICACION: 'mal', SOBRECOMPROMETIDA: 'mal', SURTIDA: 'ok',
   SURTIDA_PARCIAL: 'aviso', CANCELADA: 'mal', FALTANTE_REPORTADO: 'mal' };
@@ -698,8 +699,17 @@ function mostrarReserva() {
   };
   tic(); RELOJ = setInterval(tic, 250);
 }
-function abandonar() { clearInterval(RELOJ); $('reserva').classList.add('oculto'); RESERVA = null; borrar('reserva');
-  aviso('La reserva vencerá sola a los 5 minutos', 'aviso'); }
+// API-INV-05 con motivo CLIENTE_CANCELA: se cancela antes de pagar; sin cobro y las unidades vuelven al instante.
+async function cancelarReserva(id) {
+  try {
+    await api('POST', `/v1/pedidos/${id}/cancelar-reserva`, { token: cliente().token, clave: 'CR-' + uuid() });
+    if (RESERVA && RESERVA.pedido_id === id) { clearInterval(RELOJ); $('reserva').classList.add('oculto'); RESERVA = null; borrar('reserva'); }
+    aviso('Reserva cancelada: no se hizo ningún cobro y los productos se liberaron');
+  } catch (e) {
+    aviso(e.datos?.code === 'PAGO_EN_CURSO' ? 'Ya hay un pago en curso; espera su resultado' : e.message, 'mal');
+  } finally { misPedidos(); cargarCatalogo(); verPedido(id); }
+}
+function abandonar() { if (RESERVA) cancelarReserva(RESERVA.pedido_id); }
 async function continuarPago(id) {
   try {
     const h = await api('GET', `/v1/pedidos/${id}/bitacora`, { token: cliente().token });
@@ -730,7 +740,8 @@ async function misPedidos(silencioso = false) {
       d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${new Date(p.creado_en).toLocaleString()}</td>
         <td>Dark Store ${p.tienda_id}</td><td>$${dinero(p.total)}</td><td>${chip(p.estado)}</td>
         <td class="fila"><button class="btn sec" onclick="verPedido('${p.pedido_id}')">Ver</button>
-          ${p.estado === 'RESERVADO' ? `<button class="btn naranja" onclick="continuarPago('${p.pedido_id}')">Pagar</button>` : ''}</td></tr>`).join('') + '</table>'
+          ${p.estado === 'RESERVADO' ? `<button class="btn naranja" onclick="continuarPago('${p.pedido_id}')">Pagar</button>
+            <button class="btn sec" onclick="cancelarReserva('${p.pedido_id}')">Cancelar</button>` : ''}</td></tr>`).join('') + '</table>'
       : '<p class="muted">Aún no tienes pedidos.</p>';
     if (silencioso) marcarVivo();
   } catch (e) { if (!silencioso) $('mis-pedidos').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }

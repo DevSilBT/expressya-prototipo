@@ -129,6 +129,33 @@ def iniciar_pago(pedido_id: str, clave_k2: str, corr: str) -> dict:
         return consultar(conn, pedido_id)
 
 
+def cancelar_reserva(pedido_id: str, actor: str, clave: str, corr: str) -> dict:
+    """API-INV-05 LiberarReserva con motivo CLIENTE_CANCELA: el cliente cancela ANTES de pagar.
+    Sin cobro (nunca se pidió); las unidades vuelven al instante en lugar de esperar los 300 s (RF05, RF08, ESC-03).
+    Si ya hay un cobro en curso no se cancela (el pago decide); el bloqueo del pedido ordena la carrera con IniciarPago."""
+    with transaccion() as conn:
+        previo = conn.execute("SELECT comun.reclamar_clave(%s, 'CancelarReservaCliente', %s) AS r",
+                              (f"canc:{clave}", str(pedido_id))).fetchone()["r"]
+        if previo is not None:
+            return previo
+        p = conn.execute("SELECT estado FROM pedidos.pedido WHERE pedido_id = %s FOR UPDATE", (pedido_id,)).fetchone()
+        if not p:
+            raise ErrorNegocio("NO_ENCONTRADO", "Pedido inexistente")
+        if p["estado"] in ("PAGO_SOLICITADO", "PAGO_INCIERTO"):
+            raise ErrorNegocio("PAGO_EN_CURSO", "Ya hay un cobro en curso; espera su resultado")
+        if p["estado"] != "RESERVADO":
+            raise ErrorNegocio("ESTADO_INVALIDO", f"El pedido está en {p['estado']}; solo se cancela una reserva sin pagar")
+        r = inventario.reserva_del_pedido(conn, pedido_id)
+        lib = (inventario.liberar_reserva(conn, r["reserva_id"], "CLIENTE_CANCELA", f"lib-cli:{clave}", actor, corr)
+               if r and r["estado"] == "ACTIVA" else {"resultado": "YA_CERRADA"})
+        conn.execute("UPDATE pedidos.pedido SET estado = 'ABANDONADO', actualizado_en = clock_timestamp() WHERE pedido_id = %s",
+                     (pedido_id,))
+        _publicar(conn, "PedidoAbandonado", str(pedido_id), corr, {"pedido_id": str(pedido_id), "motivo": "CLIENTE_CANCELA"})
+        resultado = {"pedido_id": str(pedido_id), "estado": "ABANDONADO", "reserva": lib.get("resultado")}
+        conn.execute("SELECT comun.guardar_resultado(%s, %s)", (f"canc:{clave}", Jsonb(resultado)))
+        return resultado
+
+
 def procesar_resultado_pago(evento: dict, corr: str | None, actor: str = "M2", reparacion: bool = False) -> dict:
     """Desenlace del pago (§20.3 de S2). Idempotente por notificacion_id (N1): la misma N1 nunca produce dos efectos."""
     pedido_id, estado = evento["pedido_id"], evento["estado"]

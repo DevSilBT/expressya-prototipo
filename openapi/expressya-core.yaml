@@ -125,6 +125,22 @@ paths:
         '409':
           description: RESERVA_VENCIDA (CA-04, INV-15), PAGO_EN_CURSO (ADR-08) o ESTADO_INVALIDO
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
+  /v1/pedidos/{pedido_id}/cancelar-reserva:
+    post:
+      tags: [Pedidos (M2)]
+      operationId: cancelarReserva
+      summary: API-INV-05 LiberarReserva con motivo CLIENTE_CANCELA (antes de pagar; sin cobro; unidades liberadas al instante)
+      parameters:
+        - $ref: '#/components/parameters/PedidoId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Pedido ABANDONADO y reserva LIBERADA (o YA_CERRADA si ya había vencido). La misma clave devuelve el mismo resultado.
+        '404':
+          description: El pedido no existe o no es del cliente
+        '409':
+          description: PAGO_EN_CURSO (ya se pidió el cobro) o ESTADO_INVALIDO (el pedido no está RESERVADO)
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problema' } } }
   /v1/acceso/sesion:
     post:
       tags: [Acceso del personal (C0)]
