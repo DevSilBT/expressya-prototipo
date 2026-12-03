@@ -146,3 +146,13 @@ def test_bitacora_cliente_reserva_vencida_sin_esperar_al_job(pagos_falso):
                         WHERE reserva_id IN (SELECT reserva_id FROM inventario.reserva WHERE pedido_id = %s)""", (pid,))
     b = cliente.get(f"/v1/pedidos/{pid}/bitacora", headers=cli).json()
     assert b["estado"] == "RESERVA_VENCIDA" and not b["en_curso"] and b["eventos"][-1]["tipo"] == "ReservaVencida"
+
+
+def test_solo_un_cliente_registrado_puede_comprar():
+    """API-PED-01 exige JWT · CLIENTE (SDD): sin registro no hay compra, y el personal tampoco compra con su cuenta."""
+    pedido = {"codigo_postal": "53400", "lineas": [{"sku": "SKU-A", "cantidad": 1}], "envio": 35, "propina": 0}
+    assert cliente.post("/v1/pedidos", headers=clave("K1"), json=pedido).status_code == 401
+    sup = sesion("SUPERVISOR", "Marta", tienda_id=5)
+    assert cliente.post("/v1/pedidos", headers={**sup, **clave("K1")}, json=pedido).status_code == 403
+    vencido = {"Authorization": "Bearer token-que-no-es-valido"}
+    assert cliente.post("/v1/pedidos", headers={**vencido, **clave("K1")}, json=pedido).status_code == 401

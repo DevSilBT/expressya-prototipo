@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ExpressYA · Equipo Dinamita</title>
 <link rel="icon" type="image/png" href="/app/logo.png">
+<meta name="color-scheme" content="light dark">
+<script>/* tema: el que eligió la persona en este navegador, o el del sistema */
+(function () { let t = null; try { t = localStorage.getItem('ey_tema'); } catch (e) {}
+  if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+  document.documentElement.dataset.tema = t; })();</script>
 <style>
   :root { --azul:#0a2e4a; --azul2:#1f6fa8; --naranja:#f28c28; --gris:#f4f6f9; --borde:#dfe3ea; --texto:#0f1f2e; --suave:#667085;
           --ok:#1a7f37; --mal:#c62828; --aviso:#b26a00; }
@@ -160,6 +165,33 @@
   body.modo-cliente .solo-operacion, body.modo-operacion .solo-cliente { display:none !important; }
   #btn-inicio { display:none !important; }
   .modo-op { font-size:12px; font-weight:700; color:#fff; background:var(--marino); border-radius:999px; padding:3px 10px; margin-left:4px; }
+  /* ===== Tema oscuro (misma paleta: azul marino de base, naranja de acento) ===== */
+  html[data-tema="oscuro"] { --azul:#9cc7ec; --azul2:#3a8fd0; --gris:#06131f; --borde:#21405e; --texto:#e4edf6; --suave:#9fb3c8;
+                             --crema:#0d2438; --celeste:#a9c7e2; --ok:#4cc27a; --mal:#ff6b6b; --aviso:#f0a33a; color-scheme:dark; }
+  html[data-tema="oscuro"] body { background:#06131f; }
+  html[data-tema="oscuro"] header { background:#0b1d2e; border-bottom-color:var(--borde); box-shadow:none; }
+  html[data-tema="oscuro"] header .logo, html[data-tema="oscuro"] .hero-visual img { background:#fff; border-radius:12px; padding:4px 8px; }
+  html[data-tema="oscuro"] .hero-visual img { padding:14px 18px; border-radius:20px; }
+  html[data-tema="oscuro"] :is(header h1, .menu a, nav button, .icono-carrito, .tarjeta h2, .hero h2, .seccion h3, .pasos3 b,
+                               .producto .nombre, .flota b, .acceso b, .contador) { color:#f2f6fb; }
+  html[data-tema="oscuro"] .hero h2 em, html[data-tema="oscuro"] header h1 b { color:var(--naranja); }
+  html[data-tema="oscuro"] :is(.hero p.lead, .pasos3 span, .acceso span) { color:#b9c9da; }
+  html[data-tema="oscuro"] :is(.tarjeta, .producto, .pasos3 div, .acceso, .linea-picker, .flota, .paso button, .clave-temporal,
+                               button.btn.sec, .hero .ctas .btn.sec, nav button:not(.icono-carrito)) { background:#0f2639; border-color:var(--borde); }
+  html[data-tema="oscuro"] .tarjeta { box-shadow:none; }
+  html[data-tema="oscuro"] .hero-visual { background:linear-gradient(135deg, #10314f 0%, #0c2236 60%, #3a2410 100%); }
+  html[data-tema="oscuro"] .banda { background:#0a2e4a; } html[data-tema="oscuro"] footer, html[data-tema="oscuro"] .anuncio { background:#041422; }
+  html[data-tema="oscuro"] :is(input, select) { background:#0b1d2e; color:var(--texto); border-color:var(--borde); }
+  html[data-tema="oscuro"] input:disabled { color:var(--suave); }
+  html[data-tema="oscuro"] th { background:#12304b; color:#cfe0f0; } html[data-tema="oscuro"] :is(th, td) { border-bottom-color:var(--borde); }
+  html[data-tema="oscuro"] tr.falla td { background:#3a1518; }
+  html[data-tema="oscuro"] .demo { background:#2b2108; border-color:#5c4511; color:#f3d89a; }
+  html[data-tema="oscuro"] .nota { background:#0f2a45; border-color:#21405e; color:#cfe0f0; }
+  html[data-tema="oscuro"] .chip { background:#16324d; color:#b9c9da; } html[data-tema="oscuro"] .chip.ok { background:#123a24; }
+  html[data-tema="oscuro"] .chip.mal { background:#3d1719; } html[data-tema="oscuro"] .chip.aviso, html[data-tema="oscuro"] .cifras .clave { background:#3a2a0c; }
+  html[data-tema="oscuro"] button.btn:disabled { background:#2a3b4d; color:#7f93a8; }
+  html[data-tema="oscuro"] .tl { border-left-color:var(--borde); } html[data-tema="oscuro"] .muted { color:var(--suave); }
+  .tema { background:none; border:1px solid var(--borde); border-radius:999px; width:38px; height:38px; cursor:pointer; font-size:17px; line-height:1; }
 </style>
 </head>
 <body class="modo-cliente">
@@ -172,6 +204,7 @@
     <a id="m-como" class="solo-cliente" onclick="irA('como')">Cómo funciona</a><a id="m-tienda" class="solo-operacion" onclick="vista('tienda')">Personal de tienda</a></div>
   <nav><span id="vivo" class="vivo oculto"></span>
        <button id="btn-inicio" class="oculto" onclick="vista('inicio')">Cambiar de acceso</button>
+       <button class="tema" id="btn-tema" onclick="cambiarTema()" aria-label="Cambiar entre tema claro y oscuro" title="Tema claro / oscuro"></button>
        <button class="icono-carrito solo-cliente" onclick="irCarrito()" aria-label="Ver carrito" title="Carrito">🛒<span id="carrito-n" class="oculto">0</span></button></nav>
 </header>
 <main>
@@ -235,7 +268,7 @@
   <section id="v-cliente" class="oculto">
     <div id="registro" class="tarjeta" style="max-width:520px">
       <h2>Crear cuenta</h2>
-      <p class="muted">Regístrate para ver los productos disponibles en tu zona. (Registro simulado: no se pide contraseña.)</p>
+      <p class="muted">Para comprar necesitas una cuenta. Regístrate para ver los productos disponibles en tu zona. (Registro simulado: no se pide contraseña.)</p>
       <div style="display:grid; gap:10px">
         <div><label>Nombre</label><input id="r-nombre" style="width:100%" placeholder="Ana López"></div>
         <div><label>Correo (opcional)</label><input id="r-correo" style="width:100%" placeholder="ana@correo.com"></div>
@@ -427,6 +460,7 @@ async function api(metodo, ruta, { token, cuerpo, clave } = {}) {
   let datos = {}; try { datos = await r.json(); } catch (e) {}
   if (!r.ok) {
     const e = new Error(datos.detail || datos.code || ('HTTP ' + r.status)); e.status = r.status; e.datos = datos;
+    if (r.status === 401 && token && cliente() && token === cliente().token) { sesionClienteTerminada(); e.message = 'Tu sesión terminó'; throw e; }
     if (token && STAFF && token === STAFF.token && STAFF.cred) {          // sesión del personal anulada o vencida
       if (r.status === 401 && ruta !== '/v1/acceso/clave') { mostrarLogin('Tu sesión terminó; vuelve a iniciar sesión'); e.message = 'Sesión terminada'; }
       else if (datos.code === 'CAMBIO_DE_CLAVE_REQUERIDO') { STAFF.cambiar = true; guardarSesion(); mostrarCambio(true); }
@@ -438,6 +472,13 @@ async function api(metodo, ruta, { token, cuerpo, clave } = {}) {
 const sesion = async (rol, nombre, extra = {}) => api('POST', '/v1/demo/sesion', { cuerpo: { rol, nombre, ...extra } });
 
 // ---------------------------------------------------------------- navegación: dos accesos desde el inicio
+function pintarBotonTema() { $('btn-tema').textContent = document.documentElement.dataset.tema === 'oscuro' ? '☀️' : '🌙'; }
+function cambiarTema() {
+  const t = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';
+  document.documentElement.dataset.tema = t; try { localStorage.setItem('ey_tema', t); } catch (e) {}
+  pintarBotonTema();
+}
+pintarBotonTema();
 const MODO = document.body.classList.contains('modo-operacion') ? 'operacion' : 'cliente';
 if (MODO === 'operacion') document.title = 'ExpressYA · Operación';
 function vista(v) {
@@ -485,8 +526,8 @@ async function iniciar() {
     $('t-tienda').innerHTML = TIENDAS.map((t) => `<option value="${t.tienda_id}">${t.tienda_id} · ${esc(t.nombre)}</option>`).join('');
   } catch (e) { aviso('No se pudo cargar la lista de tiendas: ' + e.message, 'mal'); }
   try { CONFIG = await api('GET', '/v1/acceso/configuracion'); } catch (e) {}
-  const c = leer('cliente');
-  if (c) mostrarTiendaCliente(c);
+  const c = cliente();
+  if (c) mostrarTiendaCliente(c); else borrar('cliente');
   restaurarSesion();
   const h = location.hash.slice(1);
   if (MODO === 'cliente' && h === 'tienda') { location.replace('/operacion#tienda'); return; }   // enlaces anteriores a /app#tienda
@@ -503,8 +544,16 @@ async function registrar() {
     aviso('Cuenta creada. ¡Bienvenido, ' + nombre + '!');
   } catch (e) { aviso(e.message, 'mal'); }
 }
+// Para comprar se necesita una cuenta de cliente registrada (API-PED-01 exige JWT · CLIENTE). Si la sesión vence
+// (8 h) o deja de ser válida, se vuelve a pedir el registro; el carrito se conserva y no hay reservas a medias.
+function sesionClienteTerminada() {
+  ['cliente', 'reserva', 'clave_checkout'].forEach(borrar); RESERVA = null; clearInterval(RELOJ);
+  $('tienda-cliente').classList.add('oculto'); $('registro').classList.remove('oculto'); vivo();
+  aviso('Tu sesión terminó. Regístrate de nuevo para continuar con tu compra; tu carrito se conserva.', 'aviso');
+}
+const sesionVigente = (c) => !!(c && c.token && (!c.expira_en || c.expira_en * 1000 > Date.now()));
 function salirCliente() { ['cliente', 'carrito', 'reserva', 'clave_checkout'].forEach(borrar); location.hash = '#inicio'; location.reload(); }
-function cliente() { return leer('cliente'); }
+function cliente() { const c = leer('cliente'); return sesionVigente(c) ? c : null; }
 
 function mostrarTiendaCliente(c) {
   $('registro').classList.add('oculto'); $('tienda-cliente').classList.remove('oculto');
@@ -607,6 +656,7 @@ $('propina') && document.addEventListener('change', (e) => { if (e.target.id ===
 // ---------------------------------------------------------------- cliente: reserva y pago
 let RESERVA = null, RELOJ = null;
 async function comprar() {
+  if (!cliente()) return sesionClienteTerminada();
   const lineas = Object.entries(carrito()).map(([sku, cantidad]) => ({ sku, cantidad }));
   let clave = leer('clave_checkout'); if (!clave) { clave = 'K1-' + uuid(); guardar('clave_checkout', clave); }
   $('btn-comprar').disabled = true;
