@@ -174,7 +174,8 @@ def test_cliente_cancela_su_reserva_antes_de_pagar():
     k = clave("CR")
     c1 = cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **k})
     assert c1.status_code == 200 and c1.json()["estado"] == "ABANDONADO" and c1.json()["reserva"] == "LIBERADA", c1.text
-    assert cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **k}).json() == c1.json()      # misma clave
+    rep = cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **k}).json()                    # misma clave
+    assert rep.pop("repetida") is True and rep == c1.json()
     assert disponible() == antes                                                                               # al instante
     assert cliente.post(f"/v1/pedidos/{pid}/cancelar-reserva", headers={**cli, **clave("CR")}).status_code == 409
     assert cliente.post(f"/v1/pedidos/{pid}/pago", headers={**cli, **clave("K2")}).status_code == 409          # ya no se cobra
