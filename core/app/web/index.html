@@ -272,14 +272,14 @@
       <div style="display:grid; gap:10px">
         <div><label>Nombre</label><input id="r-nombre" style="width:100%" placeholder="Ana López"></div>
         <div><label>Correo (opcional)</label><input id="r-correo" style="width:100%" placeholder="ana@correo.com"></div>
-        <div><label>Código postal de entrega</label><select id="r-cp" style="width:100%"></select></div>
+        <div><label>Código postal de entrega · Dark Store que lo atiende</label><select id="r-cp" style="width:100%"></select></div>
         <button class="btn naranja" onclick="registrar()">Crear cuenta y entrar</button>
       </div>
     </div>
 
     <div id="tienda-cliente" class="oculto">
       <div class="fila" style="justify-content:space-between; margin-bottom:12px">
-        <div>Hola, <b id="c-nombre"></b> · entrega en <b id="c-cp"></b> <span class="muted" id="c-tiendas"></span></div>
+        <div>Hola, <b id="c-nombre"></b> · entrega en CP <b id="c-cp"></b> · <b id="c-ds"></b> <span class="muted" id="c-tiendas"></span></div>
         <div class="fila"><button class="btn sec" onclick="cargarCatalogo()">Actualizar</button>
           <button class="btn sec" onclick="salirCliente()">Salir</button></div>
       </div>
@@ -518,11 +518,16 @@ document.addEventListener('visibilitychange', vivo);
 
 // ---------------------------------------------------------------- arranque
 let TIENDAS = [], PRODUCTOS = [];
+// Dark Store(s) que cubren un código postal (zona de cobertura). Si son varias, el pedido va a la más cercana con existencia.
+function tiendasDeCP(cp) {
+  const ids = TIENDAS.filter((t) => (t.codigos_postales || []).includes(cp)).map((t) => t.tienda_id).sort((a, b) => a - b);
+  return !ids.length ? 'sin cobertura' : ids.length === 1 ? 'Dark Store ' + ids[0] : 'Dark Store ' + ids.slice(0, -1).join(', ') + ' o ' + ids.at(-1);
+}
 async function iniciar() {
   try {
     TIENDAS = (await api('GET', '/v1/tiendas')).tiendas;
     const cps = [...new Set(TIENDAS.flatMap((t) => t.codigos_postales))].sort();
-    $('r-cp').innerHTML = cps.map((cp) => `<option>${cp}</option>`).join('');
+    $('r-cp').innerHTML = cps.map((cp) => `<option value="${cp}">${cp} · ${esc(tiendasDeCP(cp))}</option>`).join('');
     $('t-tienda').innerHTML = TIENDAS.map((t) => `<option value="${t.tienda_id}">${t.tienda_id} · ${esc(t.nombre)}</option>`).join('');
   } catch (e) { aviso('No se pudo cargar la lista de tiendas: ' + e.message, 'mal'); }
   try { CONFIG = await api('GET', '/v1/acceso/configuracion'); } catch (e) {}
@@ -557,7 +562,7 @@ function cliente() { const c = leer('cliente'); return sesionVigente(c) ? c : nu
 
 function mostrarTiendaCliente(c) {
   $('registro').classList.add('oculto'); $('tienda-cliente').classList.remove('oculto');
-  $('c-nombre').textContent = c.nombre; $('c-cp').textContent = c.cp;
+  $('c-nombre').textContent = c.nombre; $('c-cp').textContent = c.cp; $('c-ds').textContent = tiendasDeCP(c.cp);
   cargarCatalogo(); misPedidos(); pintarCarrito();
   const r = leer('reserva');
   if (r && new Date(r.expira) > new Date()) { RESERVA = { ...r, expira: new Date(r.expira) }; mostrarReserva(); }
@@ -574,7 +579,7 @@ async function cargarCatalogo(silencioso = false) {
   try {
     const d = await api('GET', '/v1/catalogo?codigo_postal=' + cliente().cp);
     PRODUCTOS = d.productos;
-    $('c-tiendas').textContent = '(te surte: ' + d.tiendas.map((t) => t.nombre + ' a ' + t.distancia_km + ' km').join(', ') + ')';
+    $('c-tiendas').textContent = d.tiendas.length === 1 ? `(a ${d.tiendas[0].distancia_km} km)` : '(' + d.tiendas.map((t) => t.nombre + ' a ' + t.distancia_km + ' km').join(', ') + ')';
     const escribiendo = document.activeElement && document.activeElement.closest && document.activeElement.closest('#catalogo');
     if (!escribiendo) pintarCatalogo();
     pintarCarrito(); if (silencioso) marcarVivo();
@@ -723,7 +728,7 @@ async function misPedidos(silencioso = false) {
     const d = await api('GET', '/v1/clientes/me/pedidos', { token: cliente().token });
     $('mis-pedidos').innerHTML = d.pedidos.length ? '<table><tr><th>Pedido</th><th>Fecha</th><th>Tienda</th><th>Total</th><th>Estado</th><th></th></tr>' +
       d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${new Date(p.creado_en).toLocaleString()}</td>
-        <td>${p.tienda_id}</td><td>$${dinero(p.total)}</td><td>${chip(p.estado)}</td>
+        <td>Dark Store ${p.tienda_id}</td><td>$${dinero(p.total)}</td><td>${chip(p.estado)}</td>
         <td class="fila"><button class="btn sec" onclick="verPedido('${p.pedido_id}')">Ver</button>
           ${p.estado === 'RESERVADO' ? `<button class="btn naranja" onclick="continuarPago('${p.pedido_id}')">Pagar</button>` : ''}</td></tr>`).join('') + '</table>'
       : '<p class="muted">Aún no tienes pedidos.</p>';
@@ -943,8 +948,8 @@ const T = () => `/v1/tiendas/${STAFF.tienda}`;
 async function bandejaPicker() {
   try {
     const d = await api('GET', T() + '/pedidos', { token: STAFF.token });
-    $('bandeja').innerHTML = d.pedidos.length ? '<table><tr><th>Pedido</th><th>Pagado</th><th>Unidades</th><th>Por surtir</th><th>Por validar</th><th>Estado</th><th></th></tr>' +
-      d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${p.hora_confirmacion ? hora(p.hora_confirmacion) : '—'}</td>
+    $('bandeja').innerHTML = d.pedidos.length ? '<table><tr><th>Pedido</th><th>CP · Dark Store</th><th>Pagado</th><th>Unidades</th><th>Por surtir</th><th>Por validar</th><th>Estado</th><th></th></tr>' +
+      d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${esc(p.codigo_postal || '')} · DS ${p.tienda_id}</td><td>${p.hora_confirmacion ? hora(p.hora_confirmacion) : '—'}</td>
         <td>${p.unidades_pedidas}</td><td><b>${p.unidades_pendientes - p.unidades_por_validar}</b></td><td>${p.unidades_por_validar}</td><td>${chip(p.estado)}</td>
         <td><button class="btn sec" onclick="abrirPedido('${p.pedido_id}')">Abrir</button></td></tr>`).join('') + '</table>'
       : '<p class="muted">No hay pedidos por preparar en esta tienda.</p>';
@@ -1120,8 +1125,8 @@ async function pedidosTienda() {
   const est = ['PAGADO', 'EN_PREPARACION', 'COMPLETO', 'PARCIAL', 'CANCELADO_TOTAL'].map((e) => 'estado=' + e).join('&');
   try {
     const d = await api('GET', `${T()}/pedidos?${est}`, { token: STAFF.token });
-    $('ped-tienda').innerHTML = d.pedidos.length ? '<table><tr><th>Pedido</th><th>Pagado</th><th>Unidades</th><th>Estado</th><th></th></tr>' +
-      d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${p.hora_confirmacion ? hora(p.hora_confirmacion) : '—'}</td>
+    $('ped-tienda').innerHTML = d.pedidos.length ? '<table><tr><th>Pedido</th><th>CP · Dark Store</th><th>Pagado</th><th>Unidades</th><th>Estado</th><th></th></tr>' +
+      d.pedidos.map((p) => `<tr><td><code>${p.pedido_id.slice(0, 8)}</code></td><td>${esc(p.codigo_postal || '')} · DS ${p.tienda_id}</td><td>${p.hora_confirmacion ? hora(p.hora_confirmacion) : '—'}</td>
         <td>${p.unidades_pedidas}</td><td>${chip(p.estado)}</td>
         <td><button class="btn sec" onclick="bitacoraPersonal('${p.pedido_id}')">Bitácora</button></td></tr>`).join('') + '</table>'
       : '<p class="muted">Sin pedidos en esta tienda.</p>';

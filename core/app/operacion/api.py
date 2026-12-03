@@ -161,7 +161,7 @@ def pedidos_de_tienda(tienda_id: int, estado: list[str] = Query(["PAGADO", "EN_P
     exigir_tienda(usuario, tienda_id)
     with transaccion() as conn:
         return {"pedidos": conn.execute(
-            """SELECT p.pedido_id, p.estado, p.hora_confirmacion, p.creado_en, p.total,
+            """SELECT p.pedido_id, p.estado, p.hora_confirmacion, p.creado_en, p.total, p.codigo_postal, p.tienda_id,
                       count(l.*) AS lineas, sum(l.cantidad_pedida) AS unidades_pedidas,
                       sum(l.cantidad_pedida - l.cantidad_surtida - l.cantidad_cancelada) AS unidades_pendientes,
                       COALESCE(sum((SELECT sum(f.faltantes) FROM operacion.reporte_faltante f
