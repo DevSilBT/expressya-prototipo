@@ -57,12 +57,12 @@ def main():
         if s == 201:
             print(f"  ✔ {nombre:<10} {rol:<11} {lugar:<17} {correo:<28} contraseña temporal: {d['clave_temporal']}")
         elif d.get("code") == "CAMBIO_DE_CLAVE_REQUERIDO":
-            sys.exit("Primero cambia tu contraseña temporal en /app → Personal de tienda, y vuelve a correr este comando.")
+            sys.exit("Primero cambia tu contraseña temporal en /operacion, y vuelve a correr este comando.")
         elif d.get("code") == "CORREO_EN_USO":
             print(f"  · {nombre:<10} ya existe ({correo}); no se cambió.")
         else:
             print(f"  ✘ {nombre:<10} {d.get('detail') or d.get('code') or s}")
-    print("\nCada persona entra en /app → Personal de tienda con su correo y la contraseña temporal, y la cambia.")
+    print("\nCada persona entra en /operacion con su correo y la contraseña temporal, y la cambia.")
     print("Estas contraseñas no se vuelven a mostrar; si se pierden, el ADMIN o el encargado las restablece en «Personal y credenciales».")
 
 

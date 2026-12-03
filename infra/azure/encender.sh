@@ -10,5 +10,5 @@ az containerapp update -n core  -g "$RG" --min-replicas 1 -o none
 az containerapp update -n pagos -g "$RG" --min-replicas 1 -o none
 URL=$(az containerapp show -n core -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
 for _ in $(seq 1 30); do curl -fsS "https://$URL/salud" >/dev/null 2>&1 && break; sleep 5; done
-echo "listo: https://$URL/app"
+echo "listo: clientes https://$URL/app · personal https://$URL/operacion"
 echo "Recuerda apagarlo al terminar: bash infra/azure/apagar.sh"

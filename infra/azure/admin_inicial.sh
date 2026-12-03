@@ -3,7 +3,7 @@
 # Uso: CORREO=tu-correo@dominio bash infra/azure/admin_inicial.sh
 # - Genera aquí una contraseña temporal, la guarda como secreto de Container Apps y la muestra UNA vez en esta terminal.
 # - core crea la cuenta al arrancar la nueva revisión solo si todavía no existe ningún ADMIN (alta.admin_inicial).
-# - En el primer acceso en /app → «Personal de tienda» se pide cambiarla. Después el ADMIN da de alta a los encargados,
+# - En el primer acceso en /operacion se pide cambiarla. Después el ADMIN da de alta a los encargados,
 #   y cada encargado a los pickers y supervisores de su tienda, desde la misma pantalla.
 set -euo pipefail
 source "$(dirname "$0")/comun.sh"
@@ -20,4 +20,4 @@ for _ in $(seq 1 30); do curl -fsS "https://$URL/salud" >/dev/null 2>&1 && break
 echo
 echo "Cuenta ADMIN: $CORREO"
 echo "Contraseña temporal (se muestra una sola vez; cámbiala en el primer acceso): $CLAVE"
-echo "Entra en https://$URL/app#tienda"
+echo "Entra en https://$URL/operacion"

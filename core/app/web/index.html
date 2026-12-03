@@ -156,21 +156,27 @@
   footer .mision { font-size:18px; color:#fff; font-weight:700; max-width:420px; }
   footer .legal { border-top:1px solid rgba(255,255,255,.15); text-align:center; font-size:12px; padding:12px; color:#a9b8d0; }
   @media (max-width: 760px) { footer .dentro { grid-template-columns:1fr; } }
+  /* Dos aplicaciones en la misma página (SDD §18): /app = aplicación del cliente, /operacion = aplicación de operación. */
+  body.modo-cliente .solo-operacion, body.modo-operacion .solo-cliente { display:none !important; }
+  #btn-inicio { display:none !important; }
+  .modo-op { font-size:12px; font-weight:700; color:#fff; background:var(--marino); border-radius:999px; padding:3px 10px; margin-left:4px; }
 </style>
 </head>
-<body>
-<div class="anuncio">Entrega desde la <b>Dark Store más cercana</b> a tu código postal · al comprar, tus productos quedan <b>apartados 5 minutos</b></div>
+<body class="modo-cliente">
+<script>if (location.pathname.replace(/\/+$/, '') === '/operacion') document.body.className = 'modo-operacion';</script>
+<div class="anuncio solo-cliente">Entrega desde la <b>Dark Store más cercana</b> a tu código postal · al comprar, tus productos quedan <b>apartados 5 minutos</b></div>
 <header>
   <img src="/app/logo.png" alt="ExpressYA · Equipo Dinamita" class="logo" onclick="vista('inicio')" title="Inicio">
-  <div><h1>Express<b>YA</b></h1><div class="equipo">Equipo 02 · Dinamita</div></div>
-  <div class="menu"><a id="m-inicio" onclick="vista('inicio')">Inicio</a><a id="m-cliente" onclick="vista('cliente')">Comprar</a>
-    <a id="m-como" onclick="irA('como')">Cómo funciona</a><a id="m-tienda" onclick="vista('tienda')">Personal de tienda</a></div>
+  <div><h1>Express<b>YA</b></h1><div class="equipo">Equipo 02 · Dinamita <span class="modo-op solo-operacion">Operación</span></div></div>
+  <div class="menu"><a id="m-inicio" class="solo-cliente" onclick="vista('inicio')">Inicio</a><a id="m-cliente" class="solo-cliente" onclick="vista('cliente')">Comprar</a>
+    <a id="m-como" class="solo-cliente" onclick="irA('como')">Cómo funciona</a><a id="m-tienda" class="solo-operacion" onclick="vista('tienda')">Personal de tienda</a></div>
   <nav><span id="vivo" class="vivo oculto"></span>
        <button id="btn-inicio" class="oculto" onclick="vista('inicio')">Cambiar de acceso</button>
-       <button class="icono-carrito" onclick="irCarrito()" aria-label="Ver carrito" title="Carrito">🛒<span id="carrito-n" class="oculto">0</span></button></nav>
+       <button class="icono-carrito solo-cliente" onclick="irCarrito()" aria-label="Ver carrito" title="Carrito">🛒<span id="carrito-n" class="oculto">0</span></button></nav>
 </header>
 <main>
-  <div class="demo">Ambiente de prueba. El personal entra con <b>usuario y contraseña</b>; el registro del cliente sigue simulado y la pasarela de pago es simulada. El inventario, la reserva de 5 minutos y los estados del pedido son reales y se actualizan en vivo.</div>
+  <div class="demo solo-cliente">Ambiente de prueba. El registro es simulado y la pasarela de pago es simulada. El inventario, la reserva de 5 minutos y los estados de tu pedido son reales y se actualizan en vivo.</div>
+  <div class="demo solo-operacion">Ambiente de prueba · aplicación de operación. El personal entra con <b>usuario y contraseña</b>; cada cuenta ve y opera solo lo que su rol y su tienda permiten.</div>
 
   <!-- ===================================================== INICIO -->
   <section id="v-inicio">
@@ -180,7 +186,7 @@
         <p class="lead">Compra en la Dark Store de tu zona. Al pulsar «Comprar» tus productos se apartan 5 minutos para ti; si al preparar falta algo, solo se cancela eso y se te reembolsa una vez.</p>
         <div class="ctas">
           <button class="btn naranja grande" onclick="vista('cliente')">Soy cliente · Comprar ahora</button>
-          <button class="btn sec grande" onclick="vista('tienda')">Personal de tienda</button>
+          <button class="btn sec grande solo-operacion" onclick="vista('tienda')">Personal de tienda</button>
         </div>
         <p class="nota-envio">Envío $35.00 · pago con pasarela simulada en este ambiente de prueba</p>
       </div>
@@ -216,7 +222,7 @@
       </div>
     </div>
 
-    <div class="seccion">
+    <div class="seccion solo-operacion">
       <h3>¿Cómo quieres entrar?</h3>
       <div class="accesos">
         <button class="acceso cliente" onclick="vista('cliente')"><b>Soy cliente</b><span>Comprar en mi zona, pagar y seguir mi pedido en tiempo real</span></button>
@@ -384,8 +390,8 @@
   <div class="dentro">
     <div><p class="mision">Una unidad se vende una sola vez, y cada diferencia queda registrada.</p>
       <p>ExpressYa · cinco Dark Stores · prototipo del Equipo 02 · Dinamita.</p></div>
-    <div><h4>Comprar</h4><a onclick="vista('cliente')">Entrar como cliente</a><a onclick="irA('como')">Cómo funciona</a></div>
-    <div><h4>Personal</h4><a onclick="vista('tienda')">Acceso del personal</a><a href="/docs" target="_blank" rel="noopener">Documentación de la API</a></div>
+    <div class="solo-cliente"><h4>Comprar</h4><a onclick="vista('cliente')">Entrar como cliente</a><a onclick="irA('como')">Cómo funciona</a></div>
+    <div class="solo-operacion"><h4>Personal</h4><a onclick="vista('tienda')">Acceso del personal</a><a href="/docs" target="_blank" rel="noopener">Documentación de la API</a></div>
   </div>
   <div class="legal">Ambiente de prueba · Ingeniería de Software · Equipo 02 · Dinamita</div>
 </footer>
@@ -432,7 +438,11 @@ async function api(metodo, ruta, { token, cuerpo, clave } = {}) {
 const sesion = async (rol, nombre, extra = {}) => api('POST', '/v1/demo/sesion', { cuerpo: { rol, nombre, ...extra } });
 
 // ---------------------------------------------------------------- navegación: dos accesos desde el inicio
+const MODO = document.body.classList.contains('modo-operacion') ? 'operacion' : 'cliente';
+if (MODO === 'operacion') document.title = 'ExpressYA · Operación';
 function vista(v) {
+  if (MODO === 'cliente' && v === 'tienda') { location.href = '/operacion#tienda'; return; }   // el personal usa su propia aplicación
+  if (MODO === 'operacion') v = 'tienda';
   ['inicio', 'cliente', 'tienda'].forEach((x) => $('v-' + x).classList.toggle('oculto', x !== v));
   $('btn-inicio').classList.toggle('oculto', v === 'inicio');
   ['inicio', 'cliente', 'tienda'].forEach((x) => $('m-' + x).classList.toggle('activo', x === v));
@@ -479,6 +489,7 @@ async function iniciar() {
   if (c) mostrarTiendaCliente(c);
   restaurarSesion();
   const h = location.hash.slice(1);
+  if (MODO === 'cliente' && h === 'tienda') { location.replace('/operacion#tienda'); return; }   // enlaces anteriores a /app#tienda
   vista(['cliente', 'tienda'].includes(h) ? h : 'inicio');
 }
 

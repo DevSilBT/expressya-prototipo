@@ -20,6 +20,12 @@ def app_web():
     return HTMLResponse(_HTML.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
 
 
+@router.get("/operacion", response_class=HTMLResponse)
+def app_operacion():
+    """Aplicación de operación (SDD §18): la misma página en modo personal; el cliente no ve estas funciones."""
+    return HTMLResponse(_HTML.read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/app/logo.png")
 def logo():
     return FileResponse(_LOGO, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})

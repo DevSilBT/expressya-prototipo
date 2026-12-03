@@ -103,6 +103,13 @@ def test_logo_y_portada_con_dos_accesos():
     assert "Soy cliente" in html and "Personal de tienda" in html and "/app/logo.png" in html
 
 
+def test_aplicacion_de_operacion_aparte_del_cliente():
+    """SDD §18: aplicación del cliente (/app) y aplicación de operación (/operacion); la del cliente oculta las del personal."""
+    r = cliente.get("/operacion")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "modo-operacion" in r.text and "solo-operacion" in r.text and "/operacion#tienda" in r.text
+
+
 def test_bitacora_cliente_en_tiempo_real(pagos_falso):
     """La bitácora del cliente lee la bandeja de salida: ve la reserva y el pago sin esperar al worker, sin datos internos."""
     cli = sesion("CLIENTE", "Lucía")
