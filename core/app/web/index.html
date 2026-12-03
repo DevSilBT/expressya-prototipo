@@ -274,12 +274,19 @@
         <div><label>Correo (opcional)</label><input id="r-correo" style="width:100%" placeholder="ana@correo.com"></div>
         <div><label>Código postal de entrega · Dark Store que lo atiende</label><select id="r-cp" style="width:100%"></select></div>
         <button class="btn naranja" onclick="registrar()">Crear cuenta y entrar</button>
+        <div style="border-top:1px solid var(--borde); padding-top:10px; margin-top:4px">
+          <label>¿Ya tienes cuenta? Escribe tu nombre arriba y tu número de cliente</label>
+          <div class="fila"><input id="r-numero" style="flex:1; min-width:220px" placeholder="Número de cliente" autocomplete="off" spellcheck="false">
+            <button class="btn sec" onclick="entrarConNumero()">Entrar con mi número</button></div>
+        </div>
       </div>
     </div>
 
     <div id="tienda-cliente" class="oculto">
       <div class="fila" style="justify-content:space-between; margin-bottom:12px">
-        <div>Hola, <b id="c-nombre"></b> · entrega en CP <b id="c-cp"></b> · <b id="c-ds"></b> <span class="muted" id="c-tiendas"></span></div>
+        <div>Hola, <b id="c-nombre"></b> · entrega en CP <b id="c-cp"></b> · <b id="c-ds"></b> <span class="muted" id="c-tiendas"></span>
+          <div class="muted" style="margin-top:4px">Tu número de cliente: <code id="c-numero"></code>
+            <button class="btn sec" style="padding:4px 12px" onclick="copiarNumero()">Copiar</button> · guárdalo para volver a entrar</div></div>
         <div class="fila"><button class="btn sec" onclick="cargarCatalogo()">Actualizar</button>
           <button class="btn sec" onclick="salirCliente()">Salir</button></div>
       </div>
@@ -550,6 +557,22 @@ async function registrar() {
     aviso('Cuenta creada. ¡Bienvenido, ' + nombre + '!');
   } catch (e) { aviso(e.message, 'mal'); }
 }
+// Volver a entrar con el número de cliente (misma identidad simulada; el servidor ya lo admite con usuario_id).
+// Simulado como el registro: sin contraseña. El inicio de sesión real del cliente queda pendiente (ADR-25).
+async function entrarConNumero() {
+  const nombre = $('r-nombre').value.trim(), numero = $('r-numero').value.trim().toLowerCase(), cp = $('r-cp').value;
+  if (nombre.length < 2) return aviso('Escribe tu nombre', 'aviso');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(numero)) return aviso('Ese número de cliente no es válido', 'aviso');
+  try {
+    const s = await sesion('CLIENTE', nombre, { usuario_id: numero });
+    const c = { ...s, correo: '', cp }; guardar('cliente', c); mostrarTiendaCliente(c); vivo();
+    aviso('¡Bienvenido de nuevo, ' + nombre + '!');
+  } catch (e) { aviso(e.message, 'mal'); }
+}
+async function copiarNumero() {
+  try { await navigator.clipboard.writeText($('c-numero').textContent); aviso('Número de cliente copiado'); }
+  catch (e) { aviso('Cópialo a mano: ' + $('c-numero').textContent, 'aviso'); }
+}
 // Para comprar se necesita una cuenta de cliente registrada (API-PED-01 exige JWT · CLIENTE). Si la sesión vence
 // (8 h) o deja de ser válida, se vuelve a pedir el registro; el carrito se conserva y no hay reservas a medias.
 function sesionClienteTerminada() {
@@ -563,6 +586,7 @@ function cliente() { const c = leer('cliente'); return sesionVigente(c) ? c : nu
 
 function mostrarTiendaCliente(c) {
   $('registro').classList.add('oculto'); $('tienda-cliente').classList.remove('oculto');
+  $('c-numero').textContent = c.usuario_id || '';
   $('c-nombre').textContent = c.nombre; $('c-cp').textContent = c.cp; $('c-ds').textContent = tiendasDeCP(c.cp);
   cargarCatalogo(); misPedidos(); pintarCarrito();
   const r = leer('reserva');
