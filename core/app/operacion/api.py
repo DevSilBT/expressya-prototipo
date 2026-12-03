@@ -126,6 +126,19 @@ def autorizar_ajuste(ajuste_id: str, cuerpo: Autorizacion, request: Request, ide
                                      _clave(idempotency_key), request.state.correlacion_id)
 
 
+@router.get("/existencias", summary="Existencias por Dark Store y SKU (solo lectura; matriz §26.2 «Consultar historial y tablero»)")
+def existencias(tienda_id: int | None = Query(None, ge=1, le=99),
+                usuario: Usuario = Depends(requiere_rol("AUDITOR", "SUPERVISOR", "ENCARGADO"))):
+    """El auditor consulta las cinco tiendas o una; supervisor y encargado, solo la suya (sin tienda_id = la suya).
+    No modifica nada: los cambios de inventario siguen por conteo → ajuste → autorización de otra persona (RF17, RN12)."""
+    if "AUDITOR" not in usuario.roles:
+        tienda_id = tienda_id or (int(usuario.tienda_id) if usuario.tienda_id is not None else None)
+        if tienda_id is None:
+            raise servicio.ErrorNegocio("NO_AUTORIZADO", "Tu cuenta no pertenece a una tienda")
+        exigir_tienda(usuario, tienda_id)
+    return servicio.existencias(tienda_id)
+
+
 @router.get("/tiendas/{tienda_id}/existencias/{sku}/historial",
             summary="API-INV-12 HistorialExistencia (quién, qué, cuándo, por qué y pedido afectado)")
 def historial_existencia(tienda_id: int, sku: str, limite: int = Query(200, ge=1, le=1000),

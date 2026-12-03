@@ -110,6 +110,22 @@ def autorizar_ajuste(ajuste_id: str, autorizador: str, aprobar: bool, evidencia:
                      (_uuid(ajuste_id, "ajuste_id"), _uuid(autorizador), aprobar, evidencia, clave, corr))
 
 
+def existencias(tienda_id: int | None) -> dict:
+    """Consulta de saldos por Dark Store y SKU (solo lectura). tienda_id None = las cinco tiendas."""
+    with transaccion() as conn:
+        filas = conn.execute(
+            """SELECT e.tienda_id, d.nombre AS tienda, e.sku, p.descripcion, e.vendible, e.comprometido,
+                      inventario.reservas_vigentes(e.tienda_id, e.sku, clock_timestamp()) AS reservado,
+                      inventario.disponible(e.tienda_id, e.sku) AS disponible, e.en_recepcion, e.en_revision, e.estado,
+                      e.actualizado_en
+                 FROM inventario.existencia e
+                 JOIN inventario.dark_store d USING (tienda_id)
+                 JOIN catalogo.producto p USING (sku)
+                WHERE %(t)s::smallint IS NULL OR e.tienda_id = %(t)s::smallint
+                ORDER BY e.tienda_id, e.sku""", {"t": tienda_id}).fetchall()
+    return {"tienda_id": tienda_id, "alcance": "TODAS" if tienda_id is None else "TIENDA", "existencias": filas}
+
+
 def historial_existencia(tienda_id: int, sku: str, limite: int) -> dict:
     """C3 · quién/qué cambió el inventario, cuándo, por qué y a qué pedido afectó; con la reconstrucción del saldo."""
     with transaccion() as conn:

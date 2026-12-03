@@ -365,6 +365,12 @@
     </div>
 
     <div id="t-auditor" class="oculto">
+      <div class="tarjeta" id="t-existencias"><h2>Existencias</h2>
+        <div class="fila"><button class="btn sec" onclick="existencias()">Actualizar</button>
+          <span id="ex-alcance-campo" class="oculto"><label style="display:inline;margin-right:6px">Ver</label>
+            <select id="ex-alcance" onchange="existencias()"><option value="todas">Las cinco tiendas</option><option value="una">Solo la tienda seleccionada</option></select></span></div>
+        <p class="muted">Solo lectura. Para corregir una cantidad se registra un conteo y otra persona autoriza el ajuste.</p>
+        <div id="existencias" style="margin-top:6px"></div></div>
       <div class="tarjeta"><h2>Historial de existencia</h2>
         <div class="fila"><div><label>Producto</label><select id="h-sku"></select></div><button class="btn" onclick="historial()">Consultar</button></div>
         <div id="historial" style="margin-top:10px"></div></div>
@@ -779,6 +785,7 @@ function mostrarPaneles() {
   $('t-picker').classList.toggle('oculto', !tiene('PICKER'));
   $('t-supervisor').classList.toggle('oculto', !tiene('SUPERVISOR', 'ENCARGADO'));
   $('t-auditor').classList.toggle('oculto', !tiene('AUDITOR', 'SUPERVISOR', 'ENCARGADO'));
+  $('ex-alcance-campo').classList.toggle('oculto', !tiene('AUDITOR'));
   $('t-zeta').classList.toggle('oculto', !CONFIG.demostracion);
   const administra = tiene('ADMIN') || (STAFF.cred && tiene('ENCARGADO'));
   $('t-personal').classList.toggle('oculto', !administra);
@@ -787,6 +794,7 @@ function mostrarPaneles() {
     if (tiene('PICKER')) bandejaPicker();
     if (tiene('SUPERVISOR', 'ENCARGADO')) bandejaSupervisor();
     if (!tiene('PICKER')) pedidosTienda();
+    if (tiene('AUDITOR', 'SUPERVISOR', 'ENCARGADO')) existencias();
   }
   if (administra) { prepararAlta(); listarUsuarios(); }
 }
@@ -1004,6 +1012,34 @@ async function autorizar(id, aprobar) {
     aviso(aprobar ? `Ajuste aplicado · existencia ${r.vendible} · ${r.estado_existencia}` : 'Ajuste rechazado: se programó un reconteo'); bandejaSupervisor();
   } catch (e) { aviso(e.status === 403 ? 'Quien hizo el conteo no puede autorizar su propio ajuste' : e.message, 'mal'); }
 }
+// ---------------------------------------------------------------- existencias por tienda (solo lectura; matriz §26.2)
+async function existencias() {
+  const global = tiene('AUDITOR') && $('ex-alcance').value === 'todas';
+  try {
+    const d = await api('GET', '/v1/existencias' + (global ? '' : '?tienda_id=' + STAFF.tienda), { token: STAFF.token });
+    const filas = d.existencias;
+    if (!filas.length) { $('existencias').innerHTML = '<p class="muted">Sin existencias registradas.</p>'; return; }
+    if (!global) {
+      $('existencias').innerHTML = `<p class="muted">${esc(filas[0].tienda)}</p><table><tr><th>Producto</th><th>Vendible</th><th>Reservado</th>
+        <th>Comprometido</th><th>Disponible</th><th>Estado</th></tr>${filas.map((f) => `<tr><td>${esc(f.descripcion)} <span class="muted">${esc(f.sku)}</span></td>
+        <td>${f.vendible}</td><td>${f.reservado}</td><td>${f.comprometido}</td><td><b>${f.disponible}</b></td><td>${chip(f.estado)}</td></tr>`).join('')}</table>`;
+      return;
+    }
+    const tiendas = [...new Map(filas.map((f) => [f.tienda_id, f.tienda])).entries()];
+    const skus = [...new Map(filas.map((f) => [f.sku, f.descripcion])).entries()];
+    const celda = (t, sku) => filas.find((f) => f.tienda_id === t && f.sku === sku);
+    $('existencias').innerHTML = `<p class="muted">Disponible para vender en cada tienda (vendible entre paréntesis). En rojo: producto en verificación.</p>
+      <table><tr><th>Producto</th>${tiendas.map(([, n]) => `<th>${esc(n)}</th>`).join('')}<th>Total</th></tr>
+      ${skus.map(([sku, desc]) => {
+        let tot = 0, totV = 0;
+        const tds = tiendas.map(([t]) => { const c = celda(t, sku); if (!c) return '<td class="muted">—</td>';
+          tot += c.disponible; totV += c.vendible;
+          return `<td${c.estado !== 'NORMAL' ? ' style="color:#c62828" title="' + esc(c.estado) + '"' : ''}><b>${c.disponible}</b> <span class="muted">(${c.vendible})</span></td>`; }).join('');
+        return `<tr><td>${esc(desc)} <span class="muted">${esc(sku)}</span></td>${tds}<td><b>${tot}</b> <span class="muted">(${totV})</span></td></tr>`;
+      }).join('')}</table>`;
+  } catch (e) { $('existencias').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
 async function historial() {
   try {
     const h = await api('GET', `${T()}/existencias/${$('h-sku').value}/historial`, { token: STAFF.token });

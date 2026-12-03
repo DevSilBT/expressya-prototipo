@@ -186,3 +186,26 @@ def test_supervisor_no_ve_pedidos_de_otra_tienda_y_el_auditor_si(pagos_falso):
         assert cliente.get(ruta, headers=aud).status_code == 200, ruta
     for t in (1, 2, 3, 4, 5):
         assert cliente.get(f"/v1/tiendas/{t}/pedidos", headers=aud).status_code == 200
+
+
+def test_existencias_auditor_ve_las_cinco_tiendas_y_supervisor_solo_la_suya():
+    """Matriz §26.2 «Consultar historial y tablero»: auditor (todas), supervisor y encargado (su tienda). Solo lectura."""
+    adm = admin()
+    c5, t5, _ = cuenta(adm, "SUPERVISOR", 5)
+    ca, ta, _ = cuenta(adm, "AUDITOR", None)
+    cp, tp, _ = cuenta(adm, "PICKER", 5)
+    sup5, aud = primer_acceso(c5, t5, "Supervisor-5-2026"), primer_acceso(ca, ta, "Auditor-2026x")
+    pick = primer_acceso(cp, tp, "Picker-5-2026x")
+    todas = cliente.get("/v1/existencias", headers=aud)
+    assert todas.status_code == 200 and todas.json()["alcance"] == "TODAS", todas.text
+    assert {f["tienda_id"] for f in todas.json()["existencias"]} == {1, 2, 3, 4, 5}
+    f = todas.json()["existencias"][0]
+    assert {"vendible", "reservado", "comprometido", "disponible", "estado", "descripcion", "tienda"} <= set(f)
+    assert {f["tienda_id"] for f in cliente.get("/v1/existencias?tienda_id=2", headers=aud).json()["existencias"]} == {2}
+    propia = cliente.get("/v1/existencias", headers=sup5)
+    assert propia.status_code == 200 and {f["tienda_id"] for f in propia.json()["existencias"]} == {5}, propia.text
+    assert cliente.get("/v1/existencias?tienda_id=3", headers=sup5).status_code == 403
+    assert cliente.get("/v1/existencias", headers=pick).status_code == 403      # el picker no está en esa fila de la matriz
+    assert cliente.get("/v1/existencias", headers=adm).status_code == 403       # ADMIN solo administra cuentas
+    assert cliente.get("/v1/existencias").status_code == 401
+    assert cliente.post("/v1/existencias", headers=aud).status_code == 405      # no hay forma de editar desde aquí
